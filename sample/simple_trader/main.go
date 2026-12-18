@@ -264,7 +264,7 @@ func Bytes2StringGBK(t []byte) string {
 var (
 	CTPLibPathLinux = "../../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64/thosttraderapi_se.so"
 	CTPLibPathMacos = "../../ctp/lib/v6.7.13_MacOS_20260529/thosttraderapi_se.framework/Versions/A/thosttraderapi_se"
-	CTPLibPathWindows = "../../ctp/lib/v6.7.13_20260225_winApi/thosttraderuserapi_se.dll"
+	CTPLibPathWindows = "../../ctp/lib/v6.7.13_20260225_winApi/thosttraderapi_se.dll"
 )
 
 func sample1() {
