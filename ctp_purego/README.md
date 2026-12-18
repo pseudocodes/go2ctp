@@ -33,6 +33,23 @@ td.Init()
 
 交易绑定按 6.7.13 头文件覆盖 140 个虚方法、178 个原生回调。和 `ctp_dyn` 一样，`SubscribePrivateTopic` 的序号默认为 1，`TraderSystemInfo` 和 `ReqUserLogin` 的可变参数为旧代码保留；该版 SDK 通过 `RegisterUserSystemInfo`、`SubmitUserSystemInfo` 上报终端信息。
 
+## Windows amd64 下的 syscall 后端
+
+**只面向 Windows amd64 部署时，可以用 `-tags ctp_syscall` 直接调用官方 CTP DLL。** 行情和交易请求通过 `syscall.SyscallN` 调用 SDK，SPI 回调通过 `syscall.NewCallback` 注册。已有的 `thost` 接口和回调代码可以继续使用。
+
+- **相比 `ctp` 和 `ctp_dyn`，省去 C/C++ 编译环境。** 设置 `CGO_ENABLED=0` 即可构建，无需安装 MinGW-w64 或 LLVM Clang，也无需配置 `CC`、`CXX`。在 Linux 或 macOS 上也可以交叉编译 Windows 程序。
+- **相比 `ctp`，可以按需部署 DLL。** 和 `ctp_dyn` 一样，创建实例时按路径加载 DLL，无需链接 CTP 导入库。仅使用行情时只需提供行情 DLL。
+- **相比默认的 purego 后端，进一步精简 Go 依赖。** 两种后端都无需 cgo。Windows 下加上 `-tags ctp_syscall` 后，本包只编译 syscall 后端，构建时不再引入 `github.com/ebitengine/purego`。
+
+从仓库根目录用 PowerShell 构建行情示例，运行时仍需提供匹配的 CTP 6.7.13 x64 DLL。
+
+```powershell
+$env:CGO_ENABLED = "0"
+go build -tags ctp_syscall -o purego_market.exe ./sample/purego_market
+```
+
+若要在同一程序中混用两种后端，构建时省略标签。默认使用 purego，可在创建行情或交易实例时分别传入 `ctp_purego.MdBackend(ctp_purego.BackendSyscall)` 或 `ctp_purego.TraderBackend(ctp_purego.BackendSyscall)`。使用 `-tags ctp_syscall` 构建后，显式选择 `BackendPurego` 会触发 panic。
+
 ## 运行行情示例
 
 从仓库根目录进入示例目录，再编译、运行：

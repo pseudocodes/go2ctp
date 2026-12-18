@@ -10,7 +10,7 @@
 | ------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Linux   | `ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64` | `thosttraderapi_se.so` / `thostmduserapi_se.so`                                                                              |
 | MacOS   | `ctp/lib/v6.7.13_MacOS_20260529`                    | `thosttraderapi_se.framework` / `thostmduserapi_se.framework`，x86_64 + arm64 universal                                      |
-| Windows | `ctp/lib/v6.7.13_20260225_winApi`                   | `thosttraderapi_se.dll` / `thostmduserapi_se.dll`（含 `.lib` 导入库），`amd64`，编译与部署见 [Windows 说明](docs/windows-amd64.md) |
+| Windows | `ctp/lib/v6.7.13_20260225_winApi`                   | `thosttraderapi_se.dll` / `thostmduserapi_se.dll`（含 `.lib` 导入库），`amd64`，编译与部署见 [FAQ](#faq) Q.04 |
 
 ## Sample
 
@@ -299,7 +299,7 @@ mdapi.Init()
 
 **Q.04**: Windows 平台支持情况及编译说明
 
-**A.04**: 自 `v6.7.13` 起已提供 Windows (`amd64`) 平台支持，详细设计与验证说明见 [docs/windows-amd64.md](docs/windows-amd64.md)
+**A.04**: 自 `v6.7.13` 起，三种封装均支持 Windows (`amd64`)。
 > * **无 cgo 方式 (`ctp_purego`)**：无需配置 C/C++ 工具链，`CGO_ENABLED=0` 即可编译，运行时通过 `MdDynamicLibPath` / `TraderDynamicLibPath` 指定官方 `.dll`；Windows 下还支持通过 `MdBackend(ctp_purego.BackendSyscall)` / `TraderBackend(ctp_purego.BackendSyscall)` 或 `-tags ctp_syscall` 切换至原生 `syscall` 后端
 > * **cgo 方式 (`ctp` / `ctp_dyn`)**：需开启 `CGO_ENABLED=1`，支持两套 64 位工具链：
 >   * **MinGW-w64（默认）**：将完整的 MSYS2 UCRT64 `bin` 目录加入 `PATH`，设置 `CC=gcc`、`CXX=g++`
@@ -381,20 +381,15 @@ virtual int ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nR
 | https://github.com/etveritas/ctp-wrapper/                                                                                  | a. 采用了与 [ftdc2_ctp](https://github.com/shawn666liu/ftdc2c_ctp) 类似的方案，先用一层封装代码将 C++ 接口暴露为纯 C 接口，然后基于 C 接口的封装库实现 Go/Python 的进一步 FFI 封装;<br> b. go FFI 封装思路类似 `go2ctp/ctp_dyn` 但未采用 cgo 进行代码桥接，而是采用了 `purego` 库将 API 以及 SPI 回调函数与 c 库符号一一注册绑定的形式来实现虚表映射，将 cgo 封装代码的工作推到了 c 库构建的代码中, <br> c. 项目适合开发者 DIY 构建其他语言的 CTP FFI 项目, 项目布局不适合作为 go 的稳定库引用 | ★★★★☆    |
 
 
-## Base on `go2ctp`
-* https://github.com/pseudocodes/goctp_l3_estimate
-  *  订单簿可视化展示
-* https://github.com/pseudocodes/light-trader
-* https://github.com/pseudocodes/open-md-gateway-go
-	* 高性能期货行情数据网关，兼容 [`DIFF`](https://doc.shinnytech.com/diff/latest/general.html) 协议 
-* https://github.com/pseudocodes/datacollect
-    * CTP 客户端系统信息采集库封装 
-* alpha-trade-gateway (incoming)
+## 基于 go2ctp 的应用与工具
 
-
-## TODO
-* 更丰富的使用样例
-* 扩展封装，提供高阶功能
+| 项目 | 用途 |
+| --- | --- |
+| [goctp_l3_estimate](https://github.com/pseudocodes/goctp_l3_estimate) | 订单簿可视化 |
+| [open-md-gateway-go](https://github.com/pseudocodes/open-md-gateway-go) | 高性能期货行情网关，兼容 [DIFF 协议](https://doc.shinnytech.com/diff/latest/general.html) |
+| [datacollect](https://github.com/pseudocodes/datacollect) | CTP 客户端系统信息采集库封装 |
+| [alpha-trade-gateway](https://github.com/pseudocodes/alpha-trade-gateway) | 交易网关 |
+| [alpha-market-service](https://github.com/pseudocodes/alpha-market-service) | 行情服务 |
 
 
 ## Reference
