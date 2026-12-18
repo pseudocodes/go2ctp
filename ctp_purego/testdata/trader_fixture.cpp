@@ -34,6 +34,20 @@ public:
             s->OnRspError(&info, 42, false);
             s->OnRspQryHedgeCfm(nullptr, nullptr, -8, false);
             s->OnErrRtnHedgeCfmAction(nullptr,&info);
+            CThostFtdcQryMaxOrderVolumeWithPriceField volume{};
+            volume.Price = 21.5;
+            volume.MaxVolume = 13;
+            s->OnRspQryMaxOrderVolumeWithPrice(&volume, nullptr, -17, true);
+            CThostFtdcParkedOrderField parked{};
+            parked.Status = THOST_FTDC_PAOS_SendFailed;
+            parked.ErrorID = 166;
+            s->OnRtnParkedOrder(&parked);
+            CThostFtdcParkedOrderActionField action{};
+            action.ParkedOrderActionID[0] = 'P';
+            s->OnRtnParkedOrderAction(&action);
+            CThostFtdcInstrTradeLimitField limit{};
+            limit.MinOpenVolume = 5;
+            s->OnRspQryInstrTradeLimit(&limit, &info, 23, false);
         });
     }
     int Join() override { if (worker.joinable()) worker.join(); return -27; }
@@ -45,4 +59,4 @@ CThostFtdcTraderApi* CThostFtdcTraderApi::CreateFtdcTraderApi(const char* path, 
     bool evaluation = std::strstr(path,"evaluation") != nullptr;
     return evaluation == !production ? new Trader : nullptr;
 }
-const char* CThostFtdcTraderApi::GetApiVersion() { return "6.7.13_trader_fixture"; }
+const char* CThostFtdcTraderApi::GetApiVersion() { return "6.7.16_trader_fixture"; }

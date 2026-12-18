@@ -1,16 +1,26 @@
 # Go2ctp
 
-上海期货信息技术 CTP 接口 go 语言原生封装，支持生产，测评，OpenCTP, LocalCTP 版本, 适配 Linux, MacOS, Windows (`amd64`)
+上海期货信息技术 CTP 接口 go 语言原生封装，支持生产，测评，OpenCTP, LocalCTP 版本, 适配 Linux 和 Windows（`amd64`）
 
 对应 Rust 语言封装查看 **[Ctp2rs](https://github.com/pseudocodes/ctp2rs/)** 项目
 
-当前主分支对应 CTP 版本为 `v6.7.13`，提供 `ctp`（cgo 静态链接）、`ctp_dyn`（cgo 运行时动态加载）和 `ctp_purego`（无 cgo，支持 `CGO_ENABLED=0`）三种封装方式
+`6.7.16` 分支在 Windows 和 Linux 上使用 CTP `v6.7.16_20261103`，暂不支持 macOS。项目提供 `ctp`（cgo 静态链接）、`ctp_dyn`（cgo 运行时动态加载）和 `ctp_purego`（无 cgo，支持 `CGO_ENABLED=0`）三种封装方式
 
 | 平台    | 库目录                                              | 说明                                                                                                                         |
 | ------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Linux   | `ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64` | `thosttraderapi_se.so` / `thostmduserapi_se.so`                                                                              |
-| MacOS   | `ctp/lib/v6.7.13_MacOS_20260529`                    | `thosttraderapi_se.framework` / `thostmduserapi_se.framework`，x86_64 + arm64 universal                                      |
-| Windows | `ctp/lib/v6.7.13_20260225_winApi`                   | `thosttraderapi_se.dll` / `thostmduserapi_se.dll`（含 `.lib` 导入库），`amd64`，编译与部署见 [FAQ](#faq) Q.04 |
+| Linux   | `ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64` | `thosttraderapi_se.so` / `thostmduserapi_se.so`                                                                              |
+| Windows | `ctp/lib/v6.7.16_20261103_winApi`                   | `thosttraderapi_se.dll` / `thostmduserapi_se.dll`（含 `.lib` 导入库），`amd64`，编译与部署见 [FAQ](#faq) Q.04 |
+
+## 6.7.16 升级说明
+
+- `ReqQryMaxOrderVolumeWithPrice` 按传入的 `Price` 查询最大报单数量，结果由 `OnRspQryMaxOrderVolumeWithPrice` 返回。原有 `ReqQryMaxOrderVolume` 仍按结算价计算。
+- `ReqQryInstrTradeLimit` 查询合约交易限制。`OnRspQryInstrTradeLimit` 返回的 `MinOpenVolume` 为最小开仓手数，柜台未配置时可能没有记录。
+- `OnRtnParkedOrder` 和 `OnRtnParkedOrderAction` 分别通知预埋报单和预埋撤单状态。新增发送失败状态 `THOST_FTDC_PAOS_SendFailed` 和错误码 `166`。
+- 自行实现 `thost.TraderSpi` 的代码需补齐以上四个方法。嵌入 `BaseTraderSpi` 的代码可按需覆盖。自定义的 `thost.TraderApi` 实现也需增加两项查询。
+- 6.7.16 行情只使用 TCP。`MdUsingUDP` 和 `MdMultiCast` 保留原签名，SDK 会忽略这两个选项。
+- Windows 和 Linux 请同步更新交易库，混用 6.7.13 会导致虚函数调用错位。
+
+详见[官方升级说明](ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64/V6.7.16_traderapi升级说明.txt)。
 
 ## Sample
 
@@ -192,15 +202,11 @@ func main() {
 		libPath     string
 		SimnowFront = "tcp://182.254.243.31:40011" // SimNow 7x24 行情前置
 
-		CTPLibPathMacos   = "/the/user/path/to/thostmduserapi_se.framework/thostmduserapi_se"
 		CTPLibPathLinux   = "/the/user/path/to/thostmduserapi_se.so"
 		CTPLibPathWindows = "/the/user/path/to/thostmduserapi_se.dll"
-		// TTSLibPathMacos = "/the/user/path/to/openctp/thostmduserapi_se.dylib"
 	)
 
 	switch runtime.GOOS {
-	case "darwin":
-		libPath = CTPLibPathMacos
 	case "linux":
 		libPath = CTPLibPathLinux
 	case "windows":
@@ -235,12 +241,12 @@ func main() {
 
 ### 无 CGO 动态库 (`ctp_purego`)
 
-`ctp_purego` 与 `ctp_dyn` 保持一致的构造接口与 `thost` SPI 定义，可直接在 `CGO_ENABLED=0` 下编译，无需配置 C/C++ 工具链（适配 Linux `amd64`、MacOS `amd64`/`arm64`、Windows `amd64`）。
+`ctp_purego` 与 `ctp_dyn` 保持一致的构造接口与 `thost` SPI 定义，可直接在 `CGO_ENABLED=0` 下编译，无需配置 C/C++ 工具链（适配 Linux `amd64`、Windows `amd64`）。
 
 ```go
 // 业务 SPI 可直接复用 thost.MdSpi / 嵌入 ctp_purego.BaseMdSpi
 mdapi := ctp_purego.CreateMdApi(
-	ctp_purego.MdDynamicLibPath(libPath), // .so / .framework 二进制 / .dll
+	ctp_purego.MdDynamicLibPath(libPath), // .so / .dll
 	ctp_purego.MdFlowPath("./data/"),
 	// Windows amd64 下还可按实例切换至原生 syscall 后端（或编译时传 -tags ctp_syscall）
 	// ctp_purego.MdBackend(ctp_purego.BackendSyscall),
@@ -308,38 +314,24 @@ mdapi.Init()
 >   * `ctp` 使用官方 `.lib` 导入库做链接期绑定，部署时需将 `thostmduserapi_se.dll` 和 `thosttraderapi_se.dll` 放在可执行文件同目录或 `PATH` 中
 >   * `ctp_dyn` 在运行时按路径加载 DLL，支持相对路径、空格和中文目录
 >   * Windows 下 cgo 默认传入 `-static` 静态链接 MinGW 运行库，避免额外部署 GCC / C++ / winpthread DLL；如需与其他 cgo 库共享运行库，编译时加 `-tags ctp_shared_runtime`
-> * 当前验证范围为官方 `v6.7.13` Windows `amd64`，暂不保证 Windows `386` / `arm64` 以及 Windows 版 OpenCTP / TTS / LocalCTP 的 ABI 兼容性
+> * 当前验证范围为官方 `v6.7.16` Windows `amd64`，暂不保证 Windows `386` / `arm64` 以及 Windows 版 OpenCTP / TTS / LocalCTP 的 ABI 兼容性
 
 **Q.05**: `ctp`、`ctp_dyn` 和 `ctp_purego` 目录的封装有什么不同
 
 **A.05**: 
 > * `ctp` 的封装来自 [*pseudocodes/goctp*](https://github.com/pseudocodes/goctp), 剔除了 *lite* 和 *convert* 相关代码，原则上只提供一层封装，直接桥接 cgo 空间回调过来的数据
-> * `ctp` 目录属于静态编译链接，其他项目采用该目录下的代码，依赖的动态库路径会在编译构建期完成初始绑定，默认路径为 go2ctp 库的存放路径；部署二进制程序时，Linux 需设置 `LD_LIBRARY_PATH`，Windows 需将官方 `.dll` 放到可执行文件同目录或 `PATH` 中，MacOS 一般不用独立设置 `@rpath`，但推荐 MacOS 环境采用 `ctp_dyn` 或 `ctp_purego`
-> * `ctp_dyn` 封装方式采用了运行时读取动态库符号的方式，通过提供动态库路径完成 API 实例对象的生成和绑定，可以通过配置动态替换不同平台的库（Linux `.so`、MacOS `.framework`/`.dylib`、Windows `.dll`），包括官方生产和测评版本，rohan(融航)，openctp-tts 等，无需重新编译项目代码
-> * `ctp_purego` 无需 cgo（`CGO_ENABLED=0`），通过 `purego`（Windows `amd64` 还可选原生 `syscall` 后端）在运行时按虚表直接调用官方 `v6.7.13` 动态库，对外 `thost` 接口及构造选项与 `ctp_dyn` 一致，适合不想依赖 C/C++ 工具链的场景，详见 [ctp_purego/README.md](ctp_purego/README.md)
+> * `ctp` 目录属于静态编译链接，其他项目采用该目录下的代码，依赖的动态库路径会在编译构建期完成初始绑定，默认路径为 go2ctp 库的存放路径；部署二进制程序时，Linux 需设置 `LD_LIBRARY_PATH`，Windows 需将官方 `.dll` 放到可执行文件同目录或 `PATH` 中
+> * `ctp_dyn` 封装方式采用了运行时读取动态库符号的方式，通过提供动态库路径完成 API 实例对象的生成和绑定，可以通过配置动态替换不同平台的库（Linux `.so`、Windows `.dll`），包括官方生产和测评版本，rohan(融航)，openctp-tts 等，无需重新编译项目代码
+> * `ctp_purego` 无需 cgo（`CGO_ENABLED=0`），通过 `purego`（Windows `amd64` 还可选原生 `syscall` 后端）在运行时按虚表直接调用上表中对应平台的官方动态库，对外 `thost` 接口及构造选项与 `ctp_dyn` 一致，适合不想依赖 C/C++ 工具链的场景，详见 [ctp_purego/README.md](ctp_purego/README.md)
 > * `ctp_dyn` 与 `ctp_purego` 均需要用户明确提供动态库地址，部署时需要动态库与二进制程序一起部署
 
-**Q.06**: MacOS 环境下上期 CTP 编译运行问题
+**Q.06**: 这个分支能在 macOS 上使用吗？
 
-**A.06**: 相关信息如下
-> *	官方从 CTP 6.7.0 版本开始提供 `.framework` 的动态库，而不像 OpenCTP 那样采用 `.dylib` 来提供支持
-> *	官方打包发布的 `framework` 包可能有设置问题，包中软连接变成文本文件，如果直接引入该 `framework` 至 `Xcode` 项目会造成无法编译；本项目内置的 `v6.7.13_MacOS_20260529` 包中软连接正常，无需额外处理
-> * `framework` 静态编译时就需要设定 `@rpath` 路径，运行二进制文件时才能获得动态库的路径，在这种场景下，更合适的方式还是采用动态库 `dlopen` 方式, 
-> * MacOS 命令行下可以直接编译源代码程序并链接 `framework`，首次运行启动之后请到`系统设置->隐私与安全性->安全性` 标签中对 `thostmduserapi_se` 以及 `thosttraderapi_se` 这两个文件进行信任允许操作
+**A.06**: 6.7.16 PC 发行包仅提供 Windows 和 Linux SDK。本分支已暂停 macOS 构建，仍需使用 macOS 的项目可继续使用 `6.7.13` 分支。
 
-**Q.07**: OpenCTP 与上期 CTP 在 MacOS 环境的区别
+**Q.07**: 如何编译 OpenCTP 或 TTS 示例？
 
-**A.07**: 相关信息如下
-> * **自 `v6.7.13` 起该差异已不存在**：官方 MacOS 版本 SDK 的 `ReqUserLogin` 已与 Linux 统一为两参数接口，穿透式认证的终端信息统一通过 `RegisterUserSystemInfo` / `SubmitUserSystemInfo` 上报。因此本项目 `v6.7.13` 分支不再对 `ReqUserLogin` 做平台分支处理，`ctp.TraderSystemInfo` / `ctp_dyn.TraderSystemInfo` 选项以及 wrap 层的 `ReqUserLoginMac` 仅为兼容旧调用保留，实际不再向登录接口传递 `length` / `systemInfo`
-> * `v6.7.13` 之前的历史差异说明：上期 CTP MacOS 环境与 Linux 环境的区别主要在于 `CThostFtdcTraderApi` 中的 `ReqUserLogin` 接口参数不同, MacOS 对应接口比 Linux 多了两个穿透式信息的参数
-```cpp
-// Linux 接口
-virtual int ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nRequestID) = 0;
-
-// MacOS 接口 (v6.7.13 之前)
-virtual int ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nRequestID, TThostFtdcSystemInfoLenType length, TThostFtdcClientSystemInfoType systemInfo) = 0;
-```
-> * OpenCTP 提供的 MacOS 的头文件接口一直与 Linux 统一，即 `ReqUserLogin` 采用两参数接口，封装 `go2ctp` 过程中与 [@krenx](https://github.com/krenx1983) 沟通过这个问题，对方当时未有计划提供对标接口支持; 现在两者接口已一致，但 OpenCTP 在 MacOS 下提供的是 `.dylib` 而非 `.framework`，静态链接的 ctp package 绑定的是官方 `framework`，因此 MacOS 环境下使用 OpenCTP 库时仍请采用 ctp_dyn package，编译指令如下 
+**A.07**: 在 Linux 上使用与 6.7.16 交易接口布局一致的库，选择对应的构建标签。
 
 ```shell
 ?> cd sample/simple_trader && go build -tags openctp
@@ -355,14 +347,14 @@ virtual int ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nR
 * 实测 linux 环境中 `v6.7.2` 封装文件能支持 CTP 动态库版本到 `v6.5.1`, 高版本的 API 无法在低版本动态库调用时使用
 *  `6.7.7` 分支 `ctp_dyn` 不兼容 `6.7.2` 版本的 ctp/openctp 的动态库, 如果高版本封装加载了低版本动态库，程序编译运行之后会发生卡死或提示出错； 
 * `6.7.11` 分支 `ctp_dyn` 不兼容之前任何版本；
-* `6.7.13` 分支 `ctp_dyn` 不兼容之前任何版本，该版本新增了多个虚函数并调整了 `SubscribePrivateTopic` 的参数，类方法内存布局与 `6.7.11` 不同；MacOS 与 Linux 的封装代码自该版本起完全一致；
+* `6.7.13` 分支 `ctp_dyn` 不兼容之前任何版本，该版本新增了多个虚函数并调整了 `SubscribePrivateTopic` 的参数，类方法内存布局与 `6.7.11` 不同。
+* `6.7.16` 分支在 Windows 和 Linux 上使用新版交易虚表。默认构建的 `ctp_dyn` 会在创建交易实例前校验版本。
 * 存在能够强制加载低版本动态库函数的封装方案，但是考虑到生产环境下应不隐藏风险，尽早抛出错误的原则，未采用强制加载的封装方案.
-* 此外，请注意开发环境的区别，不要混用不同平台的动态库（例如在 MacOS 下加载 `.so` 或在 Linux 下加载 `.dll`）
+* 此外，请注意开发环境的区别，不要混用不同平台的动态库（例如在 Windows 下加载 `.so` 或在 Linux 下加载 `.dll`）
 
 
 ## 注意事项
 * 使用 `ctp_dyn` / `ctp_purego` 时请对齐分支版本以及动态库版本
-* MacOS 环境下如出现编译后运行无响应，可以排查系统以及 Go 版本
 * Windows 环境下使用 cgo（`ctp` / `ctp_dyn`）如遇找不到 `gcc` 或缺少 `libgmp-10.dll` 等编译问题，可通过 `go env CGO_ENABLED CC CXX` 检查工具链配置，或直接改用无 cgo 的 `ctp_purego`
 * 释放实例时请在业务 goroutine 中其他 API 调用结束后调用 `Release()`，避免在 SPI 回调线程内直接释放
 

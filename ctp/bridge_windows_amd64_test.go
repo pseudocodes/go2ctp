@@ -17,7 +17,7 @@ import (
 // Both packages must link together and receive callbacks from the SDK's threads.
 // The linked DLLs must be on PATH before the test process starts.
 func TestWindowsBridges(t *testing.T) {
-	const sdk = "lib/v6.7.13_20260225_winApi/"
+	const sdk = "lib/v6.7.16_20261103_winApi/"
 	flow := func() string { return t.TempDir() + string(os.PathSeparator) }
 	for _, mode := range []string{"ctp", "ctp_dyn"} {
 		t.Run(mode, func(t *testing.T) {

@@ -1,4 +1,4 @@
-//go:build (amd64 && (windows || linux || darwin)) || (arm64 && darwin)
+//go:build amd64 && (windows || linux)
 
 package ctp_purego
 
@@ -16,7 +16,7 @@ import (
 func TestSDK(t *testing.T) {
 	path := os.Getenv("CTP_MD_LIBRARY")
 	if path == "" {
-		t.Skip("set CTP_MD_LIBRARY to the 6.7.13 SDK library")
+		t.Skip("set CTP_MD_LIBRARY to the matching SDK library")
 	}
 	api := CreateMdApi(MdDynamicLibPath(path), MdFlowPath(t.TempDir()+string(os.PathSeparator)))
 	defer api.Release()

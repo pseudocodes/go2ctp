@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -262,17 +264,13 @@ func Bytes2StringGBK(t []byte) string {
 }
 
 var (
-	CTPLibPathLinux = "../../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64/thosttraderapi_se.so"
-	CTPLibPathMacos = "../../ctp/lib/v6.7.13_MacOS_20260529/thosttraderapi_se.framework/Versions/A/thosttraderapi_se"
-	CTPLibPathWindows = "../../ctp/lib/v6.7.13_20260225_winApi/thosttraderapi_se.dll"
+	CTPLibPathLinux = "../../ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64/thosttraderapi_se.so"
+	CTPLibPathWindows = "../../ctp/lib/v6.7.16_20261103_winApi/thosttraderapi_se.dll"
 )
 
 func sample1() {
 	var tdapi thost.TraderApi
-	if runtime.GOOS == "darwin" {
-		tdapi = ctp_dyn.CreateTraderApi(ctp_dyn.TraderDynamicLibPath(CTPLibPathMacos), ctp_dyn.TraderFlowPath("./data/"))
-
-	} else if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" {
 		tdapi = ctp_dyn.CreateTraderApi(ctp_dyn.TraderDynamicLibPath(CTPLibPathLinux), ctp_dyn.TraderFlowPath("./data/"))
 	} else if runtime.GOOS == "windows" {
 		tdapi = ctp_dyn.CreateTraderApi(ctp_dyn.TraderDynamicLibPath(CTPLibPathWindows), ctp_dyn.TraderFlowPath("./data/"))

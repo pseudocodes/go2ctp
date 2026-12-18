@@ -1,4 +1,4 @@
-//go:build (amd64 && (windows || linux || darwin)) || (arm64 && darwin)
+//go:build amd64 && (windows || linux)
 
 package main
 
@@ -89,10 +89,8 @@ func defaultLibrary() string {
 		return path
 	}
 	switch runtime.GOOS {
-	case "darwin":
-		return "../../ctp/lib/v6.7.13_MacOS_20260529/thosttraderapi_se.framework/Versions/A/thosttraderapi_se"
 	case "linux":
-		return "../../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64/thosttraderapi_se.so"
+		return "../../ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64/thosttraderapi_se.so"
 	default:
 		return "thosttraderapi_se.dll"
 	}
@@ -104,7 +102,7 @@ func run() error {
 		defaultFront = simNowFront
 	}
 	front := flag.String("front", defaultFront, "SimNow 交易前置地址")
-	lib := flag.String("lib", defaultLibrary(), "CTP 6.7.13 交易库文件路径")
+	lib := flag.String("lib", defaultLibrary(), "CTP 交易库文件路径")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "用法：%s [选项] [合约...]\n", os.Args[0])
 		flag.PrintDefaults()

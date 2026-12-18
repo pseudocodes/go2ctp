@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -90,6 +92,10 @@ extern int _wrap_tts_CThostFtdcTraderApi_ReqParkedOrderAction(uintptr_t, struct 
 extern int _wrap_tts_CThostFtdcTraderApi_ReqOrderAction(uintptr_t, struct CThostFtdcInputOrderActionField *, int);
 
 extern int _wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolume(uintptr_t, struct CThostFtdcQryMaxOrderVolumeField *, int);
+
+extern int _wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolumeWithPrice(uintptr_t, struct CThostFtdcQryMaxOrderVolumeWithPriceField *, int);
+
+extern int _wrap_tts_CThostFtdcTraderApi_ReqQryInstrTradeLimit(uintptr_t, struct CThostFtdcQryInstrTradeLimitField *, int);
 
 extern int _wrap_tts_CThostFtdcTraderApi_ReqSettlementInfoConfirm(uintptr_t, struct CThostFtdcSettlementInfoConfirmField *, int);
 
@@ -542,7 +548,6 @@ func (s *TraderApi) SubmitWechatUserSystemInfo(pUserSystemInfo *thost.CThostFtdc
 
 // 用户登录请求
 //
-// 自 CTP v6.7.13 起 MacOS 版本 SDK 的 ReqUserLogin 已与 Linux/OpenCTP 统一为两参数接口，此处不再按平台分支；
 // 穿透式认证的终端信息请通过 RegisterUserSystemInfo/SubmitUserSystemInfo 上报。
 // params 参数保留仅为兼容旧调用方式，实际未使用。
 func (s *TraderApi) ReqUserLogin(pReqUserLoginField *thost.CThostFtdcReqUserLoginField, nRequestID int, params ...any) int {
@@ -617,6 +622,16 @@ func (s *TraderApi) ReqOrderAction(pInputOrderAction *thost.CThostFtdcInputOrder
 // 查询最大报单数量请求
 func (s *TraderApi) ReqQryMaxOrderVolume(pQryMaxOrderVolume *thost.CThostFtdcQryMaxOrderVolumeField, nRequestID int) int {
 	return (int)(C._wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolume(C.uintptr_t(s.apiPtr), (*C.struct_CThostFtdcQryMaxOrderVolumeField)(unsafe.Pointer(pQryMaxOrderVolume)), C.int(nRequestID)))
+}
+
+// 根据价格查询最大报单数量请求
+func (s *TraderApi) ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice *thost.CThostFtdcQryMaxOrderVolumeWithPriceField, nRequestID int) int {
+	return (int)(C._wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolumeWithPrice(C.uintptr_t(s.apiPtr), (*C.struct_CThostFtdcQryMaxOrderVolumeWithPriceField)(unsafe.Pointer(pQryMaxOrderVolumeWithPrice)), C.int(nRequestID)))
+}
+
+// 合约交易限制查询请求
+func (s *TraderApi) ReqQryInstrTradeLimit(pQryInstrTradeLimit *thost.CThostFtdcQryInstrTradeLimitField, nRequestID int) int {
+	return (int)(C._wrap_tts_CThostFtdcTraderApi_ReqQryInstrTradeLimit(C.uintptr_t(s.apiPtr), (*C.struct_CThostFtdcQryInstrTradeLimitField)(unsafe.Pointer(pQryInstrTradeLimit)), C.int(nRequestID)))
 }
 
 // 投资者结算结果确认
@@ -1268,6 +1283,18 @@ func wrap_tts_TraderOnRspQryMaxOrderVolume(v uintptr, pQryMaxOrderVolume *C.stru
 	api.spi.OnRspQryMaxOrderVolume((*thost.CThostFtdcQryMaxOrderVolumeField)(unsafe.Pointer(pQryMaxOrderVolume)), (*thost.CThostFtdcRspInfoField)(unsafe.Pointer(pRspInfo)), int(nRequestID), bool(bIsLast))
 }
 
+//export wrap_tts_TraderOnRspQryMaxOrderVolumeWithPrice
+func wrap_tts_TraderOnRspQryMaxOrderVolumeWithPrice(v uintptr, pQryMaxOrderVolumeWithPrice *C.struct_CThostFtdcQryMaxOrderVolumeWithPriceField, pRspInfo *C.struct_CThostFtdcRspInfoField, nRequestID C.int, bIsLast C._Bool) {
+	api := cgo.Handle(v).Value().(*TraderApi)
+	api.spi.OnRspQryMaxOrderVolumeWithPrice((*thost.CThostFtdcQryMaxOrderVolumeWithPriceField)(unsafe.Pointer(pQryMaxOrderVolumeWithPrice)), (*thost.CThostFtdcRspInfoField)(unsafe.Pointer(pRspInfo)), int(nRequestID), bool(bIsLast))
+}
+
+//export wrap_tts_TraderOnRspQryInstrTradeLimit
+func wrap_tts_TraderOnRspQryInstrTradeLimit(v uintptr, pInstrTradeLimit *C.struct_CThostFtdcInstrTradeLimitField, pRspInfo *C.struct_CThostFtdcRspInfoField, nRequestID C.int, bIsLast C._Bool) {
+	api := cgo.Handle(v).Value().(*TraderApi)
+	api.spi.OnRspQryInstrTradeLimit((*thost.CThostFtdcInstrTradeLimitField)(unsafe.Pointer(pInstrTradeLimit)), (*thost.CThostFtdcRspInfoField)(unsafe.Pointer(pRspInfo)), int(nRequestID), bool(bIsLast))
+}
+
 //export wrap_tts_TraderOnRspSettlementInfoConfirm
 func wrap_tts_TraderOnRspSettlementInfoConfirm(v uintptr, pSettlementInfoConfirm *C.struct_CThostFtdcSettlementInfoConfirmField, pRspInfo *C.struct_CThostFtdcRspInfoField, nRequestID C.int, bIsLast C._Bool) {
 	api := cgo.Handle(v).Value().(*TraderApi)
@@ -1626,6 +1653,18 @@ func wrap_tts_TraderOnRspError(v uintptr, pRspInfo *C.struct_CThostFtdcRspInfoFi
 func wrap_tts_TraderOnRtnOrder(v uintptr, pOrder *C.struct_CThostFtdcOrderField) {
 	api := cgo.Handle(v).Value().(*TraderApi)
 	api.spi.OnRtnOrder((*thost.CThostFtdcOrderField)(unsafe.Pointer(pOrder)))
+}
+
+//export wrap_tts_TraderOnRtnParkedOrder
+func wrap_tts_TraderOnRtnParkedOrder(v uintptr, pParkedOrder *C.struct_CThostFtdcParkedOrderField) {
+	api := cgo.Handle(v).Value().(*TraderApi)
+	api.spi.OnRtnParkedOrder((*thost.CThostFtdcParkedOrderField)(unsafe.Pointer(pParkedOrder)))
+}
+
+//export wrap_tts_TraderOnRtnParkedOrderAction
+func wrap_tts_TraderOnRtnParkedOrderAction(v uintptr, pParkedOrderAction *C.struct_CThostFtdcParkedOrderActionField) {
+	api := cgo.Handle(v).Value().(*TraderApi)
+	api.spi.OnRtnParkedOrderAction((*thost.CThostFtdcParkedOrderActionField)(unsafe.Pointer(pParkedOrderAction)))
 }
 
 //export wrap_tts_TraderOnRtnTrade

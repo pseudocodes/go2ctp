@@ -5,7 +5,7 @@ package ctp_purego
 
 const mdFactoryName = "?CreateFtdcMdApi@CThostFtdcMdApi@@SAPEAV1@PEBD_N1_N@Z"
 const mdVersionName = "?GetApiVersion@CThostFtdcMdApi@@SAPEBDXZ"
-const mdExpectedVersion = "6.7.13"
+const mdExpectedVersion = "6.7.16"
 const traderFactoryName = "?CreateFtdcTraderApi@CThostFtdcTraderApi@@SAPEAV1@PEBD_N@Z"
 const traderVersionName = "?GetApiVersion@CThostFtdcTraderApi@@SAPEBDXZ"
-const traderExpectedVersion = "6.7.13"
+const traderExpectedVersion = "6.7.16"

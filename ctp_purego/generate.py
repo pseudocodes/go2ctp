@@ -1,5 +1,6 @@
 """Regenerate only ctp_purego. The repository owns thost and the SDK files."""
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,20 +17,36 @@ def generate(work):
         "output": "generated",
         "backends": ["ctp_purego"],
         "interfaces": ["md", "trader"],
-        "sdk": {"source": str(ROOT / "ctp/lib"), "encoding": "auto"},
-        "profile": "go2ctp",
+        "sdk": {"source": [str(p) for p in sorted((ROOT / "ctp/lib").glob("v6.7.16_*"))], "encoding": "auto"},
+        "profile": "sdk",
     }
     (work / "goctp-gen.yaml").write_text(json.dumps(config), encoding="utf-8")
     subprocess.run(["goctp-gen", "generate", "--import"], cwd=work, check=True)
     out = work / "generated"
     lock = json.loads((out / "api/sdk.lock.json").read_text(encoding="utf-8"))
     targets = {(e["version"], e["target"]) for e in lock["entries"]}
-    if targets != {("6.7.13", t) for t in ("windows-amd64", "linux-amd64", "darwin-amd64+arm64")}:
+    if targets != {("6.7.16", t) for t in ("windows-amd64", "linux-amd64")}:
         raise SystemExit(f"Unexpected CTP SDK targets: {targets}")
+
+    # The raw SDK profile emits two unused char typedefs with string constants.
+    # Compare the temporary declarations using go2ctp's public string enums.
+    types = out / "thost/ctp_datatype.go"
+    source = types.read_text(encoding="utf-8")
+    for prefix, enum in (("VTC", "TThostFtdcVirementTradeCodeType"), ("FTC", "TThostFtdcFBTTradeCodeEnumType")):
+        source = source.replace(f"type {enum} byte", f"type {enum} string")
+        source = re.sub(rf"(const THOST_FTDC_{prefix}_\w+) =", rf"\1 {enum} =", source)
+        source += f"\nfunc (v {enum}) String() string {{ return string(v) }}\n"
+    types.write_text(source, encoding="utf-8")
     subprocess.run(["goctp-gen", "compare", "--baseline", str(ROOT / "thost"),
                     "--generated", str(out / "thost")], cwd=work, check=True)
 
     files = {p.name: p.read_bytes() for p in (out / "ctp_purego").glob("*.go")}
+    # The sdk profile follows the C++ signature. Keep the optional Go-only
+    # login arguments accepted by thost.TraderApi for existing callers.
+    login = b"ReqUserLogin(pReqUserLoginField *thost.CThostFtdcReqUserLoginField, nRequestID int"
+    if login + b") int" not in files["traderapi.go"]:
+        raise SystemExit("Unexpected ReqUserLogin signature")
+    files["traderapi.go"] = files["traderapi.go"].replace(login + b") int", login + b", _ ...any) int")
     if not {"md_syscall_windows.go", "trader_syscall_windows.go"} <= files.keys():
         raise SystemExit("goctp-gen did not generate both Windows syscall bindings")
     owned = {p.name for p in PACKAGE.glob("*.go") if p.read_bytes().startswith(BANNER)}

@@ -234,6 +234,16 @@ int _wrap_CThostFtdcTraderApi_ReqQryMaxOrderVolume(QCTPTraderSpi* ptr, CThostFtd
     return ptr->ReqQryMaxOrderVolume(pQryMaxOrderVolume, nRequestID);
 }
 
+int _wrap_CThostFtdcTraderApi_ReqQryMaxOrderVolumeWithPrice(QCTPTraderSpi* ptr, CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, int nRequestID)
+{
+    return ptr->ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice, nRequestID);
+}
+
+int _wrap_CThostFtdcTraderApi_ReqQryInstrTradeLimit(QCTPTraderSpi* ptr, CThostFtdcQryInstrTradeLimitField* pQryInstrTradeLimit, int nRequestID)
+{
+    return ptr->ReqQryInstrTradeLimit(pQryInstrTradeLimit, nRequestID);
+}
+
 int _wrap_CThostFtdcTraderApi_ReqSettlementInfoConfirm(QCTPTraderSpi* ptr, CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, int nRequestID)
 {
     return ptr->ReqSettlementInfoConfirm(pSettlementInfoConfirm, nRequestID);
@@ -885,6 +895,18 @@ void QCTPTraderSpi::OnRspQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* pQr
     wrapTraderOnRspQryMaxOrderVolume(gUserApi, pQryMaxOrderVolume, pRspInfo, nRequestID, bIsLast);
 }
 
+extern "C" void wrapTraderOnRspQryMaxOrderVolumeWithPrice(uintptr_t, CThostFtdcQryMaxOrderVolumeWithPriceField*, CThostFtdcRspInfoField*, int, bool);
+void QCTPTraderSpi::OnRspQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
+{
+    wrapTraderOnRspQryMaxOrderVolumeWithPrice(gUserApi, pQryMaxOrderVolumeWithPrice, pRspInfo, nRequestID, bIsLast);
+}
+
+extern "C" void wrapTraderOnRspQryInstrTradeLimit(uintptr_t, CThostFtdcInstrTradeLimitField*, CThostFtdcRspInfoField*, int, bool);
+void QCTPTraderSpi::OnRspQryInstrTradeLimit(CThostFtdcInstrTradeLimitField* pInstrTradeLimit, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
+{
+    wrapTraderOnRspQryInstrTradeLimit(gUserApi, pInstrTradeLimit, pRspInfo, nRequestID, bIsLast);
+}
+
 extern "C" void wrapTraderOnRspSettlementInfoConfirm(uintptr_t, CThostFtdcSettlementInfoConfirmField*, CThostFtdcRspInfoField*, int, bool);
 void QCTPTraderSpi::OnRspSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
@@ -1243,6 +1265,18 @@ extern "C" void wrapTraderOnRtnOrder(uintptr_t, CThostFtdcOrderField*);
 void QCTPTraderSpi::OnRtnOrder(CThostFtdcOrderField* pOrder)
 {
     wrapTraderOnRtnOrder(gUserApi, pOrder);
+}
+
+extern "C" void wrapTraderOnRtnParkedOrder(uintptr_t, CThostFtdcParkedOrderField*);
+void QCTPTraderSpi::OnRtnParkedOrder(CThostFtdcParkedOrderField* pParkedOrder)
+{
+    wrapTraderOnRtnParkedOrder(gUserApi, pParkedOrder);
+}
+
+extern "C" void wrapTraderOnRtnParkedOrderAction(uintptr_t, CThostFtdcParkedOrderActionField*);
+void QCTPTraderSpi::OnRtnParkedOrderAction(CThostFtdcParkedOrderActionField* pParkedOrderAction)
+{
+    wrapTraderOnRtnParkedOrderAction(gUserApi, pParkedOrderAction);
 }
 
 extern "C" void wrapTraderOnRtnTrade(uintptr_t, CThostFtdcTradeField*);
@@ -1954,7 +1988,6 @@ int QCTPTraderSpi::ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField,
 }
 
 // 用户登录请求 (四参数形式, 仅为兼容旧调用保留)
-// 自 v6.7.13 起 MacOS 版本 SDK 的 ReqUserLogin 已与 Linux 统一为两参数接口,
 // length/systemInfo 不再通过登录接口传递, 穿透式信息请改用 RegisterUserSystemInfo/SubmitUserSystemInfo
 int QCTPTraderSpi::ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nRequestID, TThostFtdcSystemInfoLenType length,
     TThostFtdcClientSystemInfoType systemInfo)
@@ -2032,6 +2065,16 @@ int QCTPTraderSpi::ReqOrderAction(CThostFtdcInputOrderActionField* pInputOrderAc
 int QCTPTraderSpi::ReqQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* pQryMaxOrderVolume, int nRequestID)
 {
     return this->pUserApi->ReqQryMaxOrderVolume(pQryMaxOrderVolume, nRequestID);
+}
+
+int QCTPTraderSpi::ReqQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, int nRequestID)
+{
+    return this->pUserApi->ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice, nRequestID);
+}
+
+int QCTPTraderSpi::ReqQryInstrTradeLimit(CThostFtdcQryInstrTradeLimitField* pQryInstrTradeLimit, int nRequestID)
+{
+    return this->pUserApi->ReqQryInstrTradeLimit(pQryInstrTradeLimit, nRequestID);
 }
 
 int QCTPTraderSpi::ReqSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, int nRequestID)

@@ -9810,6 +9810,8 @@ type CThostFtdcReqUserLoginSMField struct {
 	ClientIPPort TThostFtdcIPPortType
 	//  终端IP地址
 	ClientIPAddress TThostFtdcIPAddressType
+	//  短信验证码
+	SMSCode TThostFtdcSMSCodeType
 	//  经纪公司名称
 	BrokerName TThostFtdcBrokerNameType
 	//  认证码
@@ -12004,6 +12006,8 @@ type CThostFtdcIpAddrParamField struct {
 	Site TThostFtdcSiteType
 	//  网络运营商
 	NetOperator TThostFtdcNetOperatorType
+	//  系统名称
+	SysName TThostFtdcAddrNameType
 }
 
 // 服务地址参数查询
@@ -12042,6 +12046,8 @@ type CThostFtdcTGIpAddrParamField struct {
 	Site TThostFtdcSiteType
 	//  网络运营商
 	NetOperator TThostFtdcNetOperatorType
+	//  系统名称
+	SysName TThostFtdcAddrNameType
 }
 
 // 服务地址参数查询
@@ -12434,6 +12440,96 @@ type CThostFtdcRspTransferBySecField struct {
 	TID TThostFtdcTIDType
 	//  转账交易状态
 	TransferStatus TThostFtdcTransferStatusType
+	//  错误代码
+	ErrorID TThostFtdcErrorIDType
+	//  错误信息
+	ErrorMsg TThostFtdcErrorMsgType
+	//  长客户姓名
+	LongCustomerName TThostFtdcLongIndividualNameType
+	//  交易中心代码
+	DRIdentityID TThostFtdcDRIdentityIDType
+	//  次中心发起转账期货公司流水号
+	SecFutureSerial TThostFtdcFutureSerialType
+}
+
+// 查询银行资金帐户信息通知 要发往次席
+type CThostFtdcNotifyQueryFutureAccountBySecField struct {
+	//  业务功能码
+	TradeCode TThostFtdcTradeCodeType
+	//  银行代码
+	BankID TThostFtdcBankIDType
+	//  银行分支机构代码
+	BankBranchID TThostFtdcBankBrchIDType
+	//  期商代码
+	BrokerID TThostFtdcBrokerIDType
+	//  期商分支机构代码
+	BrokerBranchID TThostFtdcFutureBranchIDType
+	//  交易日期
+	TradeDate TThostFtdcTradeDateType
+	//  交易时间
+	TradeTime TThostFtdcTradeTimeType
+	//  银行流水号
+	BankSerial TThostFtdcBankSerialType
+	//  交易系统日期
+	TradingDay TThostFtdcTradeDateType
+	//  银期平台消息流水号
+	PlateSerial TThostFtdcSerialType
+	//  最后分片标志
+	LastFragment TThostFtdcLastFragmentType
+	//  会话号
+	SessionID TThostFtdcSessionIDType
+	//  客户姓名
+	CustomerName TThostFtdcIndividualNameType
+	//  证件类型
+	IdCardType TThostFtdcIdCardTypeType
+	//  证件号码
+	IdentifiedCardNo TThostFtdcIdentifiedCardNoType
+	//  客户类型
+	CustType TThostFtdcCustTypeType
+	//  银行帐号
+	BankAccount TThostFtdcBankAccountType
+	//  银行密码
+	BankPassWord TThostFtdcPasswordType
+	//  投资者帐号
+	AccountID TThostFtdcAccountIDType
+	//  期货密码
+	Password TThostFtdcPasswordType
+	//  期货公司流水号
+	FutureSerial TThostFtdcFutureSerialType
+	//  安装编号
+	InstallID TThostFtdcInstallIDType
+	//  用户标识
+	UserID TThostFtdcUserIDType
+	//  验证客户证件号码标志
+	VerifyCertNoFlag TThostFtdcYesNoIndicatorType
+	//  币种代码
+	CurrencyID TThostFtdcCurrencyIDType
+	//  摘要
+	Digest TThostFtdcDigestType
+	//  银行帐号类型
+	BankAccType TThostFtdcBankAccTypeType
+	//  渠道标志
+	DeviceID TThostFtdcDeviceIDType
+	//  期货单位帐号类型
+	BankSecuAccType TThostFtdcBankAccTypeType
+	//  期货公司银行编码
+	BrokerIDByBank TThostFtdcBankCodingForFutureType
+	//  期货单位帐号
+	BankSecuAcc TThostFtdcBankAccountType
+	//  银行密码标志
+	BankPwdFlag TThostFtdcPwdFlagType
+	//  期货资金密码核对标志
+	SecuPwdFlag TThostFtdcPwdFlagType
+	//  交易柜员
+	OperNo TThostFtdcOperNoType
+	//  请求编号
+	RequestID TThostFtdcRequestIDType
+	//  交易ID
+	TID TThostFtdcTIDType
+	//  银行可用金额
+	BankUseAmount TThostFtdcTradeAmountType
+	//  银行可取金额
+	BankFetchAmount TThostFtdcTradeAmountType
 	//  错误代码
 	ErrorID TThostFtdcErrorIDType
 	//  错误信息
@@ -12848,6 +12944,30 @@ type CThostFtdcFrontInfoField struct {
 	QryFreq TThostFtdcQueryFreqType
 	//  FTD流控
 	FTDPkgFreq TThostFtdcQueryFreqType
+}
+
+// App客户端认证码
+type CThostFtdcAppAuthenticationCodeField struct {
+	//  经纪公司代码
+	BrokerID TThostFtdcBrokerIDType
+	//  App代码
+	AppID TThostFtdcAppIDType
+	//  认证码
+	AuthCode TThostFtdcAuthCodeType
+	//  旧认证码
+	PreAuthCode TThostFtdcAuthCodeType
+	//  App类型
+	AppType TThostFtdcAppTypeType
+}
+
+// 客户中心权限豁免
+type CThostFtdcUserDRIBypassField struct {
+	//  经纪公司代码
+	BrokerID TThostFtdcBrokerIDType
+	//  用户代码
+	UserID TThostFtdcUserIDType
+	//  交易中心代码
+	DRIdentityID TThostFtdcDRIdentityIDType
 }
 
 // 申请短信验证码请求
@@ -13286,4 +13406,36 @@ type CThostFtdcHedgeCfmActionField struct {
 	IPAddress TThostFtdcIPAddressType
 	//  Mac地址
 	MacAddress TThostFtdcMacAddressType
+}
+
+// 交易所报撤频率限制
+type CThostFtdcExchOrderFreqParamField struct {
+	//  投资者代码
+	InvestorID TThostFtdcInvestorIDType
+	//  交易所代码
+	ExchangeID TThostFtdcExchangeIDType
+	//  投机套保标志
+	HedgeFlag TThostFtdcHedgeFlagType
+	//  经纪公司代码
+	BrokerID TThostFtdcBrokerIDType
+	//  频率限制
+	FreqLimit TThostFtdcVolumeType
+}
+
+// 合约交易限制
+type CThostFtdcInstrTradeLimitField struct {
+	//  合约代码
+	InstrumentID TThostFtdcInstrumentIDType
+	//  交易所代码
+	ExchangeID TThostFtdcExchangeIDType
+	//  最小开仓手数
+	MinOpenVolume TThostFtdcVolumeType
+}
+
+// 合约交易限制查询
+type CThostFtdcQryInstrTradeLimitField struct {
+	//  合约代码
+	InstrumentID TThostFtdcInstrumentIDType
+	//  交易所代码
+	ExchangeID TThostFtdcExchangeIDType
 }

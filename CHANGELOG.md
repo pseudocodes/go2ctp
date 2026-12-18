@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.7.16] - 2026-12-18
+
+- Windows amd64 和 Linux amd64 升级到官方 CTP `v6.7.16_20261103`。头文件、错误码和升级说明统一为 UTF-8。行情仅支持 TCP。
+- `thost`、`ctp`、`ctp_dyn` 和 `ctp_purego` 增加 `ReqQryMaxOrderVolumeWithPrice`、`ReqQryInstrTradeLimit` 及对应响应，增加 `OnRtnParkedOrder` 和 `OnRtnParkedOrderAction`。直接实现交易接口的代码需同步更新。
+- 增加交易所报撤频率限制参数、合约交易限制结构体、预埋单发送失败状态及错误码 166。
+- 补齐原有结构体中遗漏的字段，包括 `CThostFtdcReqUserLoginSMField.SMSCode` 以及 `CThostFtdcIpAddrParamField` 和 `CThostFtdcTGIpAddrParamField` 的 `SysName`。使用这三个结构体的代码请按字段名初始化。
+- 交易虚表顺序发生变化。Windows 和 Linux 需配套 6.7.16 动态库。本分支暂停 macOS 支持，旧版 framework 不参与构建和 vendoring。
+
 ## [Unreleased] - 2026-12-18
 
 ### Added

@@ -12,6 +12,7 @@
 
 #ifndef _WIN32
 #include <dlfcn.h>
+#include "../internal/ctpabi/symbols.h"
 #endif
 #include <stddef.h>
 #include <stdint.h>
@@ -317,6 +318,18 @@ int _wrap_tts_CThostFtdcTraderApi_ReqOrderAction(TTSCTPTraderSpi* pTraderApi, CT
 int _wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolume(TTSCTPTraderSpi* pTraderApi, CThostFtdcQryMaxOrderVolumeField* pQryMaxOrderVolume, int nRequestID)
 {
     return pTraderApi->ReqQryMaxOrderVolume(pQryMaxOrderVolume, nRequestID);
+}
+
+// 根据价格查询最大报单数量请求
+int _wrap_tts_CThostFtdcTraderApi_ReqQryMaxOrderVolumeWithPrice(TTSCTPTraderSpi* pTraderApi, CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, int nRequestID)
+{
+    return pTraderApi->ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice, nRequestID);
+}
+
+// 合约交易限制查询请求
+int _wrap_tts_CThostFtdcTraderApi_ReqQryInstrTradeLimit(TTSCTPTraderSpi* pTraderApi, CThostFtdcQryInstrTradeLimitField* pQryInstrTradeLimit, int nRequestID)
+{
+    return pTraderApi->ReqQryInstrTradeLimit(pQryInstrTradeLimit, nRequestID);
 }
 
 // 投资者结算结果确认
@@ -1088,6 +1101,20 @@ void TTSCTPTraderSpi::OnRspQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* p
     wrap_tts_TraderOnRspQryMaxOrderVolume(gUserApi, pQryMaxOrderVolume, pRspInfo, nRequestID, bIsLast);
 }
 
+// 根据价格查询最大报单数量响应
+extern "C" void wrap_tts_TraderOnRspQryMaxOrderVolumeWithPrice(uintptr_t, CThostFtdcQryMaxOrderVolumeWithPriceField*, CThostFtdcRspInfoField*, int, bool);
+void TTSCTPTraderSpi::OnRspQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
+{
+    wrap_tts_TraderOnRspQryMaxOrderVolumeWithPrice(gUserApi, pQryMaxOrderVolumeWithPrice, pRspInfo, nRequestID, bIsLast);
+}
+
+// 合约交易限制查询响应
+extern "C" void wrap_tts_TraderOnRspQryInstrTradeLimit(uintptr_t, CThostFtdcInstrTradeLimitField*, CThostFtdcRspInfoField*, int, bool);
+void TTSCTPTraderSpi::OnRspQryInstrTradeLimit(CThostFtdcInstrTradeLimitField* pInstrTradeLimit, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
+{
+    wrap_tts_TraderOnRspQryInstrTradeLimit(gUserApi, pInstrTradeLimit, pRspInfo, nRequestID, bIsLast);
+}
+
 // 投资者结算结果确认响应
 extern "C" void wrap_tts_TraderOnRspSettlementInfoConfirm(uintptr_t, CThostFtdcSettlementInfoConfirmField*, CThostFtdcRspInfoField*, int, bool);
 void TTSCTPTraderSpi::OnRspSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
@@ -1504,6 +1531,20 @@ extern "C" void wrap_tts_TraderOnRtnOrder(uintptr_t, CThostFtdcOrderField*);
 void TTSCTPTraderSpi::OnRtnOrder(CThostFtdcOrderField* pOrder)
 {
     wrap_tts_TraderOnRtnOrder(gUserApi, pOrder);
+}
+
+// 预埋报单通知
+extern "C" void wrap_tts_TraderOnRtnParkedOrder(uintptr_t, CThostFtdcParkedOrderField*);
+void TTSCTPTraderSpi::OnRtnParkedOrder(CThostFtdcParkedOrderField* pParkedOrder)
+{
+    wrap_tts_TraderOnRtnParkedOrder(gUserApi, pParkedOrder);
+}
+
+// 预埋撤单通知
+extern "C" void wrap_tts_TraderOnRtnParkedOrderAction(uintptr_t, CThostFtdcParkedOrderActionField*);
+void TTSCTPTraderSpi::OnRtnParkedOrderAction(CThostFtdcParkedOrderActionField* pParkedOrderAction)
+{
+    wrap_tts_TraderOnRtnParkedOrderAction(gUserApi, pParkedOrderAction);
 }
 
 // 成交通知
@@ -2203,7 +2244,7 @@ TTSCTPTraderSpi::TTSCTPTraderSpi(CThostFtdcTraderApi* pUserApi, uintptr_t gUserA
 }
 
 #ifndef _WIN32
-TTSCTPTraderSpi::TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool bIsProductionMode, char*)
+TTSCTPTraderSpi::TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool bIsProductionMode, char* error)
 {
     typedef CThostFtdcTraderApi* (*TdApiCreator)(const char*, bool);
 
@@ -2217,8 +2258,17 @@ TTSCTPTraderSpi::TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, con
         fprintf(stderr, "[%s] dlsym error: %s\n", pszDLLPath, dlerror());
         exit(-1);
     }
+#ifdef CTP_CHECK_TRADER_VERSION
+    // 6.7.16 inserts a virtual method before ReqExecOrderInsert. Check the
+    // static version export before calling any methods on an SDK object.
+    auto getVersion = reinterpret_cast<const char* (*)()>(dlsym(dllHandle, TraderApiVersionSymbol));
+    const char* version = getVersion ? getVersion() : nullptr;
+    if (!ctpVersionMatches(version)) {
+        snprintf(error, 256, "expected CTP " CTP_EXPECTED_VERSION ", got %s", version ? version : "(unknown)");
+        return;
+    }
+#endif
     this->pUserApi = tdcreator(pszFlowPath, bIsProductionMode);
-    // this->pUserApi = pUserApi;
 
     this->gUserApi = gUserApi;
 }
@@ -2229,8 +2279,9 @@ TTSCTPTraderSpi::~TTSCTPTraderSpi()
         this->pUserApi->RegisterSpi(nullptr);
         this->pUserApi->Release();
         this->pUserApi = nullptr;
-        dlclose(dllHandle);
     }
+    if (dllHandle)
+        dlclose(dllHandle);
 }
 #endif
 
@@ -2376,7 +2427,6 @@ int TTSCTPTraderSpi::ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginFiel
 }
 
 // 用户登录请求 (四参数形式, 仅为兼容旧调用保留)
-// 自 v6.7.13 起 MacOS 版本 SDK 的 ReqUserLogin 已与 Linux/OpenCTP 统一为两参数接口,
 // length/systemInfo 不再通过登录接口传递, 穿透式信息请改用 RegisterUserSystemInfo/SubmitUserSystemInfo
 int TTSCTPTraderSpi::ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nRequestID, TThostFtdcSystemInfoLenType length,
     TThostFtdcClientSystemInfoType systemInfo)
@@ -2468,6 +2518,18 @@ int TTSCTPTraderSpi::ReqOrderAction(CThostFtdcInputOrderActionField* pInputOrder
 int TTSCTPTraderSpi::ReqQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* pQryMaxOrderVolume, int nRequestID)
 {
     return this->pUserApi->ReqQryMaxOrderVolume(pQryMaxOrderVolume, nRequestID);
+}
+
+// 根据价格查询最大报单数量请求
+int TTSCTPTraderSpi::ReqQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, int nRequestID)
+{
+    return this->pUserApi->ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice, nRequestID);
+}
+
+// 合约交易限制查询请求
+int TTSCTPTraderSpi::ReqQryInstrTradeLimit(CThostFtdcQryInstrTradeLimitField* pQryInstrTradeLimit, int nRequestID)
+{
+    return this->pUserApi->ReqQryInstrTradeLimit(pQryInstrTradeLimit, nRequestID);
 }
 
 // 投资者结算结果确认

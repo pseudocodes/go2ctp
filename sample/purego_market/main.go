@@ -1,4 +1,4 @@
-//go:build (amd64 && (windows || linux || darwin)) || (arm64 && darwin)
+//go:build amd64 && (windows || linux)
 
 package main
 
@@ -86,17 +86,15 @@ func defaultLibrary() string {
 		return path
 	}
 	switch runtime.GOOS {
-	case "darwin":
-		return "../../ctp/lib/v6.7.13_MacOS_20260529/thostmduserapi_se.framework/Versions/A/thostmduserapi_se"
 	case "linux":
-		return "../../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64/thostmduserapi_se.so"
+		return "../../ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64/thostmduserapi_se.so"
 	default:
 		return "thostmduserapi_se.dll"
 	}
 }
 
 func run() error {
-	lib := flag.String("lib", defaultLibrary(), "CTP 6.7.13 行情库文件路径")
+	lib := flag.String("lib", defaultLibrary(), "CTP 行情库文件路径")
 	front := flag.String("front", os.Getenv("CTP_MD_FRONT"), "行情前置地址，如 tcp://host:port")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "用法：%s -front tcp://host:port [选项] 合约 [合约...]\n", os.Args[0])

@@ -83,6 +83,12 @@ public:
     /// 查询最大报单数量响应
     void OnRspQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* pQryMaxOrderVolume, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast);
 
+    /// 根据价格查询最大报单数量响应
+    void OnRspQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast);
+
+    /// 合约交易限制查询响应
+    void OnRspQryInstrTradeLimit(CThostFtdcInstrTradeLimitField* pInstrTradeLimit, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast);
+
     /// 投资者结算结果确认响应
     void OnRspSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast);
 
@@ -262,6 +268,12 @@ public:
 
     /// 报单通知
     void OnRtnOrder(CThostFtdcOrderField* pOrder);
+
+    /// 预埋报单通知
+    void OnRtnParkedOrder(CThostFtdcParkedOrderField* pParkedOrder);
+
+    /// 预埋撤单通知
+    void OnRtnParkedOrderAction(CThostFtdcParkedOrderActionField* pParkedOrderAction);
 
     /// 成交通知
     void OnRtnTrade(CThostFtdcTradeField* pTrade);
@@ -696,6 +708,12 @@ public:
 
     /// 查询最大报单数量请求
     int ReqQryMaxOrderVolume(CThostFtdcQryMaxOrderVolumeField* pQryMaxOrderVolume, int nRequestID);
+
+    /// 根据价格查询最大报单数量请求
+    int ReqQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, int nRequestID);
+
+    /// 合约交易限制查询请求
+    int ReqQryInstrTradeLimit(CThostFtdcQryInstrTradeLimitField* pQryInstrTradeLimit, int nRequestID);
 
     /// 投资者结算结果确认
     int ReqSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, int nRequestID);

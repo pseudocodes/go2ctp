@@ -68,4 +68,4 @@ public:
 CThostFtdcMdApi* CThostFtdcMdApi::CreateFtdcMdApi(const char*, bool udp, bool multicast, bool production) {
     return udp && multicast && !production ? new Market : nullptr;
 }
-const char* CThostFtdcMdApi::GetApiVersion() { return "6.7.13_fixture"; }
+const char* CThostFtdcMdApi::GetApiVersion() { return "6.7.16_fixture"; }

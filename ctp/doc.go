@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Package ctp 通过 cgo 在链接时绑定 CTP 行情和交易库。
 // 如需在运行时指定库路径，可使用 github.com/pseudocodes/go2ctp/ctp_dyn。
 //

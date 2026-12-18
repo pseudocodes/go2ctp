@@ -1,4 +1,4 @@
-//go:build (amd64 && (windows || linux || darwin)) || (arm64 && darwin)
+//go:build amd64 && (windows || linux)
 
 package ctp_purego
 
@@ -69,6 +69,19 @@ func (s *traderProbe) OnErrRtnHedgeCfmAction(_ *thost.CThostFtdcHedgeCfmActionFi
 	s.events = append(s.events, fmt.Sprint("last=", info.ErrorID))
 }
 
+func (s *traderProbe) OnRspQryMaxOrderVolumeWithPrice(data *thost.CThostFtdcQryMaxOrderVolumeWithPriceField, info *thost.CThostFtdcRspInfoField, id int, last bool) {
+	s.events = append(s.events, fmt.Sprintf("volume=%g,%d,%t,%d,%t", data.Price, data.MaxVolume, info == nil, id, last))
+}
+func (s *traderProbe) OnRtnParkedOrder(data *thost.CThostFtdcParkedOrderField) {
+	s.events = append(s.events, fmt.Sprintf("parked=%s,%d", data.Status, data.ErrorID))
+}
+func (s *traderProbe) OnRtnParkedOrderAction(data *thost.CThostFtdcParkedOrderActionField) {
+	s.events = append(s.events, fmt.Sprintf("action=%c", data.ParkedOrderActionID[0]))
+}
+func (s *traderProbe) OnRspQryInstrTradeLimit(data *thost.CThostFtdcInstrTradeLimitField, info *thost.CThostFtdcRspInfoField, id int, last bool) {
+	s.events = append(s.events, fmt.Sprintf("limit=%d,%d,%d,%t", data.MinOpenVolume, info.ErrorID, id, last))
+}
+
 func TestTraderBindings(t *testing.T) {
 	lib := buildFixture(t, "trader")
 	dir := t.TempDir()
@@ -85,7 +98,7 @@ func TestTraderBindings(t *testing.T) {
 		spi := new(traderProbe)
 		spis = append(spis, spi)
 		api.RegisterSpi(spi)
-		if api.GetApiVersion() != "6.7.13_trader_fixture" || api.GetTradingDay() != "20261127" {
+		if api.GetApiVersion() != traderExpectedVersion+"_trader_fixture" || api.GetTradingDay() != "20261127" {
 			t.Fatal("wrong library or method")
 		}
 		api.SubscribePrivateTopic(thost.THOST_TERT_RESTART)
@@ -110,6 +123,7 @@ func TestTraderBindings(t *testing.T) {
 			t.Fatal("Join status")
 		}
 		want := []string{fmt.Sprint("seq=", []int{1, 37}[i]), "auth=-12,-77,true", "order=17", "insert=-12", "error=-12,42,false", "query=true,-8,false", "last=-12"}
+		want = append(want, "volume=21.5,13,true,-17,true", "parked=SendFailed,166", "action=P", "limit=5,-12,23,false")
 		if !reflect.DeepEqual(spis[i].events, want) {
 			t.Errorf("instance %d: %v", i, spis[i].events)
 		}

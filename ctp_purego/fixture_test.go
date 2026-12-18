@@ -1,4 +1,4 @@
-//go:build (amd64 && (windows || linux || darwin)) || (arm64 && darwin)
+//go:build amd64 && (windows || linux)
 
 package ctp_purego
 
@@ -74,7 +74,11 @@ func TestNativeThreadAndVirtualSlots(t *testing.T) {
 func buildFixture(t *testing.T, kind string) string {
 	t.Helper()
 	dir := t.TempDir()
-	header, err := filepath.Abs("../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64")
+	sdk := "v6.7.16_20261103_api_traderapi_se_linux64"
+	if runtime.GOOS == "windows" {
+		sdk = "v6.7.16_20261103_winApi"
+	}
+	header, err := filepath.Abs(filepath.Join("../ctp/lib", sdk))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +97,7 @@ func buildFixture(t *testing.T, kind string) string {
 			t.Skip("MSVC developer prompt needed only to build the Windows test fixture")
 		}
 		lib = filepath.Join(dir, kind+"-fixture.dll")
-		cmd = exec.Command(cl, "/nologo", "/LD", "/EHsc", "/std:c++14", "/DWIN32", "/DISLIB", "/DLIB_MD_API_EXPORT", "/DLIB_TRADER_API_EXPORT", "/I"+dir, "/I"+header, src, "/link", "/OUT:"+lib)
+		cmd = exec.Command(cl, "/nologo", "/LD", "/utf-8", "/EHsc", "/std:c++14", "/DWIN32", "/DISLIB", "/DLIB_MD_API_EXPORT", "/DLIB_TRADER_API_EXPORT", "/I"+dir, "/I"+header, src, "/link", "/OUT:"+lib)
 	} else {
 		cxx, err := exec.LookPath("c++")
 		if err != nil {

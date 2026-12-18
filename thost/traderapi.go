@@ -73,6 +73,12 @@ type TraderSpi interface {
 	/// 查询最大报单数量响应
 	OnRspQryMaxOrderVolume(pQryMaxOrderVolume *CThostFtdcQryMaxOrderVolumeField, pRspInfo *CThostFtdcRspInfoField, nRequestID int, bIsLast bool)
 
+	/// 根据价格查询最大报单数量响应
+	OnRspQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice *CThostFtdcQryMaxOrderVolumeWithPriceField, pRspInfo *CThostFtdcRspInfoField, nRequestID int, bIsLast bool)
+
+	/// 合约交易限制查询响应
+	OnRspQryInstrTradeLimit(pInstrTradeLimit *CThostFtdcInstrTradeLimitField, pRspInfo *CThostFtdcRspInfoField, nRequestID int, bIsLast bool)
+
 	/// 投资者结算结果确认响应
 	OnRspSettlementInfoConfirm(pSettlementInfoConfirm *CThostFtdcSettlementInfoConfirmField, pRspInfo *CThostFtdcRspInfoField, nRequestID int, bIsLast bool)
 
@@ -252,6 +258,12 @@ type TraderSpi interface {
 
 	/// 报单通知
 	OnRtnOrder(pOrder *CThostFtdcOrderField)
+
+	/// 预埋报单通知
+	OnRtnParkedOrder(pParkedOrder *CThostFtdcParkedOrderField)
+
+	/// 预埋撤单通知
+	OnRtnParkedOrderAction(pParkedOrderAction *CThostFtdcParkedOrderActionField)
 
 	/// 成交通知
 	OnRtnTrade(pTrade *CThostFtdcTradeField)
@@ -687,6 +699,12 @@ type TraderApi interface {
 
 	/// 查询最大报单数量请求
 	ReqQryMaxOrderVolume(pQryMaxOrderVolume *CThostFtdcQryMaxOrderVolumeField, nRequestID int) int
+
+	/// 根据价格查询最大报单数量请求
+	ReqQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice *CThostFtdcQryMaxOrderVolumeWithPriceField, nRequestID int) int
+
+	/// 合约交易限制查询请求
+	ReqQryInstrTradeLimit(pQryInstrTradeLimit *CThostFtdcQryInstrTradeLimitField, nRequestID int) int
 
 	/// 投资者结算结果确认
 	ReqSettlementInfoConfirm(pSettlementInfoConfirm *CThostFtdcSettlementInfoConfirmField, nRequestID int) int

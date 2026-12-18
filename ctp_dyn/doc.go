@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Package ctp_dyn 在运行时动态加载 CTP 行情和交易库。
 //
 // # Windows amd64 工具链选择

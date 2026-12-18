@@ -5,5 +5,5 @@ package lib
 
 import "embed"
 
-//go:embed */*.h
+//go:embed v6.7.16_*/*.h
 var _ embed.FS

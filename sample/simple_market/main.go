@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -147,11 +149,9 @@ func CreateBaseSpi2() *baseSpi2 {
 }
 
 var (
-	CTPLibPathLinux = "../../ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64/thostmduserapi_se.so"
-	CTPLibPathMacos = "../../ctp/lib/v6.7.13_MacOS_20260529/thostmduserapi_se.framework/Versions/A/thostmduserapi_se"
-	CTPLibPathWindows = "../../ctp/lib/v6.7.13_20260225_winApi/thostmduserapi_se.dll"
+	CTPLibPathLinux = "../../ctp/lib/v6.7.16_20261103_api_traderapi_se_linux64/thostmduserapi_se.so"
+	CTPLibPathWindows = "../../ctp/lib/v6.7.16_20261103_winApi/thostmduserapi_se.dll"
 
-	// TTSLibPathDarwin = "This/Is/Sample/PathToOpenCTP.dylib"
 	// TTSLibPathLinux  = "This/Is/Sample/PathToOpenCTP.so"
 
 	TTSFront    = "tcp://trading.openctp.cn:30011"
@@ -165,13 +165,7 @@ func sample1() {
 		frontAddr string
 	)
 
-	if runtime.GOOS == "darwin" {
-		mdapi = ctp_dyn.CreateMdApi(ctp_dyn.MdDynamicLibPath(CTPLibPathMacos), ctp_dyn.MdFlowPath("./data/"), ctp_dyn.MdUsingUDP(false), ctp_dyn.MdMultiCast(false))
-
-		// frontAddr = TTSFront
-		frontAddr = SimnowFront
-
-	} else if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" {
 		// mdapi = ctp_dyn.CreateMdApi(ctp_dyn.MdDynamicLibPath(TTSLibPathLinux), ctp_dyn.MdFlowPath("./data/"), ctp_dyn.MdUsingUDP(false), ctp_dyn.MdMultiCast(false))
 		mdapi = ctp_dyn.CreateMdApi(ctp_dyn.MdDynamicLibPath(CTPLibPathLinux), ctp_dyn.MdFlowPath("./data/"), ctp_dyn.MdUsingUDP(false), ctp_dyn.MdMultiCast(false))
 		// frontAddr = TTSFront

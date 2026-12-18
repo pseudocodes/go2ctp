@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -77,6 +79,12 @@ type BaseTraderSpi struct {
 
 	/// 查询最大报单数量响应
 	OnRspQryMaxOrderVolumeCallback func(*thost.CThostFtdcQryMaxOrderVolumeField, *thost.CThostFtdcRspInfoField, int, bool)
+
+	/// 根据价格查询最大报单数量响应
+	OnRspQryMaxOrderVolumeWithPriceCallback func(*thost.CThostFtdcQryMaxOrderVolumeWithPriceField, *thost.CThostFtdcRspInfoField, int, bool)
+
+	/// 合约交易限制查询响应
+	OnRspQryInstrTradeLimitCallback func(*thost.CThostFtdcInstrTradeLimitField, *thost.CThostFtdcRspInfoField, int, bool)
 
 	/// 投资者结算结果确认响应
 	OnRspSettlementInfoConfirmCallback func(*thost.CThostFtdcSettlementInfoConfirmField, *thost.CThostFtdcRspInfoField, int, bool)
@@ -257,6 +265,12 @@ type BaseTraderSpi struct {
 
 	/// 报单通知
 	OnRtnOrderCallback func(*thost.CThostFtdcOrderField)
+
+	/// 预埋报单通知
+	OnRtnParkedOrderCallback func(*thost.CThostFtdcParkedOrderField)
+
+	/// 预埋撤单通知
+	OnRtnParkedOrderActionCallback func(*thost.CThostFtdcParkedOrderActionField)
 
 	/// 成交通知
 	OnRtnTradeCallback func(*thost.CThostFtdcTradeField)
@@ -689,6 +703,20 @@ func (s *BaseTraderSpi) OnRspQryMaxOrderVolume(pQryMaxOrderVolume *thost.CThostF
 	}
 }
 
+// / 根据价格查询最大报单数量响应
+func (s *BaseTraderSpi) OnRspQryMaxOrderVolumeWithPrice(pQryMaxOrderVolumeWithPrice *thost.CThostFtdcQryMaxOrderVolumeWithPriceField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
+	if s.OnRspQryMaxOrderVolumeWithPriceCallback != nil {
+		s.OnRspQryMaxOrderVolumeWithPriceCallback(pQryMaxOrderVolumeWithPrice, pRspInfo, nRequestID, bIsLast)
+	}
+}
+
+// / 合约交易限制查询响应
+func (s *BaseTraderSpi) OnRspQryInstrTradeLimit(pInstrTradeLimit *thost.CThostFtdcInstrTradeLimitField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
+	if s.OnRspQryInstrTradeLimitCallback != nil {
+		s.OnRspQryInstrTradeLimitCallback(pInstrTradeLimit, pRspInfo, nRequestID, bIsLast)
+	}
+}
+
 // / 投资者结算结果确认响应
 func (s *BaseTraderSpi) OnRspSettlementInfoConfirm(pSettlementInfoConfirm *thost.CThostFtdcSettlementInfoConfirmField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
 	if s.OnRspSettlementInfoConfirmCallback != nil {
@@ -1106,6 +1134,20 @@ func (s *BaseTraderSpi) OnRspError(pRspInfo *thost.CThostFtdcRspInfoField, nRequ
 func (s *BaseTraderSpi) OnRtnOrder(pOrder *thost.CThostFtdcOrderField) {
 	if s.OnRtnOrderCallback != nil {
 		s.OnRtnOrderCallback(pOrder)
+	}
+}
+
+// / 预埋报单通知
+func (s *BaseTraderSpi) OnRtnParkedOrder(pParkedOrder *thost.CThostFtdcParkedOrderField) {
+	if s.OnRtnParkedOrderCallback != nil {
+		s.OnRtnParkedOrderCallback(pParkedOrder)
+	}
+}
+
+// / 预埋撤单通知
+func (s *BaseTraderSpi) OnRtnParkedOrderAction(pParkedOrderAction *thost.CThostFtdcParkedOrderActionField) {
+	if s.OnRtnParkedOrderActionCallback != nil {
+		s.OnRtnParkedOrderActionCallback(pParkedOrderAction)
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 )
 
 func TestWindowsLibrary(t *testing.T) {
-	const sdk = "../ctp/lib/v6.7.13_20260225_winApi/"
+	const sdk = "../ctp/lib/v6.7.16_20261103_winApi/"
 	for _, tc := range []struct{ path, want string }{
 		{"", "DLL path"},
 		{"bad\x00path.dll", "DLL path"},
@@ -46,7 +46,7 @@ func TestWindowsLibrary(t *testing.T) {
 	a, b := open(), open()
 	a.Release()
 	a.Release()
-	if a.handle != 0 || a.apiPtr != 0 || !strings.Contains(b.GetApiVersion(), "6.7.13") {
+	if a.handle != 0 || a.apiPtr != 0 || !strings.Contains(b.GetApiVersion(), "6.7.16") {
 		t.Fatal("releasing one API affected the other instance or left a stale handle")
 	}
 }

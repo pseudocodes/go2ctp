@@ -1,0 +1,77 @@
+版本号：v6.7.16_20261103 16:26:43.13731   （行情mdapi版本号：v6.7.16_20261103 16:26:43.13731 ）
+采集库版本号：sfit_pro_1.0_v6.7.16_20261103_13731
+后台版本：V6.7.16
+说明：（1）兼容性：默认高版本后台兼容低版本API；（2）请各终端厂商根据自身情况进行开发。
+
+变更说明：
+（一）涉及API接口修改的变更：
+1、为解决查询可开手数不准确问题，新增API接口，支持按输入价格计算每手保证金或权利金：
+		///根据价格查询最大报单数量请求
+			ReqQryMaxOrderVolumeWithPrice
+		//根据价格查询最大报单数量响应
+			OnRspQryMaxOrderVolumeWithPrice
+新接口可开手数计算逻辑如下：
+	期货单腿可开手数=可用/每手期货保证金，每手保证金根据输入的价格计算；
+	卖方期权单腿可开手数=可用/每手期权保证金，每手保证金中卖方期权权利金部分根据价格配置项计算（如果配置为昨结算价则按照昨结算价计算，如果配置为开仓价则按照输入的价格计算），标的期货保证金按照昨结算价计算；
+	买方期权可开手数=可用/每手期权权利金，每手权利金根据输入的价格计算；
+	期货组合、期权组合可开手数=可用/每手组合保证金，每手保证金根据昨结算价计算。
+说明：使用原接口ReqQryMaxOrderVolume，仍按昨结算价计算。
+
+2、新增服务器预埋报单、预埋撤单通知：
+	///预埋报单通知
+	OnRtnParkedOrder
+	///预埋撤单通知
+	OnRtnParkedOrderAction
+（1）预埋报单相关：
+	预埋报单 ReqParkedOrderInsert 报入后，CTP校验通过后 给 Rsp响应 OnRspParkedOrderInsert 和 Rtn通知 OnRtnParkedOrder ; CTP校验未通过 会给 Rsp响应。
+	预埋报单触发，生成普通报单。不论普通报单CTP校验是否通过，都会给Rtn通知OnRtnParkedOrder。
+	删除预埋单 ReqRemoveParkedOrder 时，CTP校验通过后 给  Rsp响应OnRspRemoveParkedOrder 和 Rtn通知OnRtnParkedOrder ；CTP校验未通过 会给 Rsp响应。
+（2）预埋撤单相关：
+	预埋撤单 ReqParkedOrderAction 报入后，CTP校验通过后 给 Rsp响应 OnRspParkedOrderAction 和 Rtn通知 OnRtnParkedOrderAction ；CTP校验未通过 会给 Rsp响应。
+	预埋撤单触发，生成普通撤单。不论普通撤单CTP校验是否通过，都会给Rtn通知OnRtnParkedOrderAction。
+	删除预埋撤单 ReqRemoveParkedOrderAction 报入后，CTP校验通过后 给Rsp响应OnRspRemoveParkedOrderAction 和Rtn通知OnRtnParkedOrderAction；CTP校验未通过，会给 Rsp响应。
+（3）说明：
+	预埋报单、预埋撤单成功报入后，ParkedOrderID/ParkedOrderActionID 转为 “P_”+“左补0的数字字符串”的 格式，该字段全局唯一，后续还会关联触发后的报单/撤单，触发后的报/撤单 OrderRef = ParkedOrderID/ParkedOrderActionID ，因此 建议终端使用 ParkedOrderID/ParkedOrderActionID 追踪整个预埋报/撤单及后续衍生报/撤单的生命周期。
+	预埋单状态新增了4，现在是4个：1-未发送，2-已发送，3-已删除，4-发送失败。
+	新增报错信息：<error id="PARKEDORDER_SEND_FAILED" value="166" prompt="CTP:预埋（撤单）单发送失败"/>。
+
+3、为查询结算柜台设置的合约最小开仓数量，新增API接口：
+	///合约交易限制查询请求
+	ReqQryInstrTradeLimit
+	///合约交易限制查询回复
+	OnRspQryInstrTradeLimit
+说明：
+（1）入参都没填写则返回所有数据；若结算柜台未配置则返回数据为空；
+（2）此接口不支持查询合约的最小平仓数量；
+（3）组合合约和报价均不校验，系统仅根据此配置校验限价/市价报单的最小开仓手数；
+（4）系统校验逻辑：若结算柜台有设置该合约的最小开仓数量，则按配置值校验最小开仓手数，反之则仍按交易所API返回的最小下单手数来校验最小开仓和平仓手数。若校验未通过，报错“下单数量不符合交易所规范”。
+
+4、行情API不再支持UDP及组播模式，即mdapi中isUsingUdp和isUsingMulticast参数配置不再生效。
+说明：从V6.7.13_P3版本后，CTP行情后台仅支持tcp模式接入了。若API填入udp、组播这两种模式，不会报错会自动转成走tcp模式。
+
+5、linux版本的交易和行情API中select方式改为poll方式，支持句柄数超过1024。
+
+6、采集库（同步V6.7.13_P1版本）：
+（1）对于1个网卡活跃、1个网卡不活跃的场景，补充采集不活跃网卡Mac地址；
+（2）采集库windows 版本，优先采用调用COM API+WMI方式采集cpu序列号、bios序列号、磁盘序列号信息，替换掉Get-CimInstance命令，以解决部分windows操作系统升级微软最新补丁版本后出现登录延迟的问题；
+（3）修改采集库生成version版本号方式，采集库版本号格式变更为：sfit_pro(或tst)_1.0_版本号_日期_***** （pro表示生产版本；tst表示评测版本），示例如下：
+	红区版本：sfit_pro_1.0_v6.7.16_20261103_13731
+	评测版本：sfit_tst_1.0_v6.7.16__CP_20261103_13731
+
+
+（二）不涉及API修改，但对API有影响的后台变更：
+说明：下述第1、2、3点为V6.7.16版本的后台变更；第4、5点为V6.7.15版本的后台变更（V6.7.15没发API），对各厂商使用API可能有影响，故也在此文档中进行补充说明。后台升级到相应版本后即生效。
+
+1、优化客户交易登录或资金密码输错后返回的ErrorMsg报错信息，增加显示总次数上限、剩余可重试次数及错误总次数超上限后账户将被锁定的后果，格式为:
+"CTP:不合法的登录。若连续输错%d次登录账号将被锁定，当前剩余%d次"
+"CTP:原口令不匹配。若连续输错%d次登录账号将被锁定，当前剩余%d次"
+
+2、使用QryExecOrder、QryOptionSelfClose接口时，修复当未填写BrokerID，仅填写ExchangeID和ExecOrderSysID/OptionSelfCloseSysID时 无法查询回对应记录的问题。
+
+3、优化终端界面结果显示慢问题：查询核心优化，对于未登录的请求进行缓存处理。本次优化后，建议终端厂商去掉登录后延迟一定时间再发查询请求的逻辑。
+说明：优化前，查询核心qkernel在重演交易核心tkernel流水时，若还未处理到客户userA的登录请求时，此时接收到userA的查询请求，会返回失败的报错信息"CTP：查询未就绪，请稍后重试"。终端厂商考虑到这层逻辑，做了登录后延迟一定时间再发查询请求的处理逻辑。
+
+4、当用户交易中心变更时系统会主动断开客户连接，以实现让终端感知到该变化。终端感知到被断连后，可通过交易网关tgateapi重新查询服务地址后再进行登录，以确保客户登录到正确的交易中心上。
+说明：系统断开连接时未返回相应原因，若终端当前未适配tgateAPI，或者适配了但不是每次登录前都使用tgateapi实时获取最新的服务地址，那么，建议终端在处理断线重连时，每次登录成功后，一定要比较下登录应答报文中当前登录中心号、用户所属中心号两个字段值是否相同，若不相同，表明当前登录的中心不能做交易，需要退出登录，并通过tgateapi查询获取最新的服务地址。
+
+5、优化大商所月均价合约品种对冲时当品种代码填写错误时的报错信息，报错信息里增加提示应填写的品种代码。示例："CTP：对冲的产品设置不正确，产品请设置为l_f"。

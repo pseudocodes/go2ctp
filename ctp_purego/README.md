@@ -1,6 +1,6 @@
 # 无 cgo 的 CTP 行情与交易接口
 
-`ctp_purego` 为官方 CTP 6.7.13 提供 `thost.MdApi` 和 `thost.TraderApi`。构造函数和 option 名称与 `ctp_dyn` 一致，动态加载行情库和交易库时分别指定各自的路径。
+`ctp_purego` 为官方 CTP 6.7.16（Windows、Linux）提供 `thost.MdApi` 和 `thost.TraderApi`。构造函数和 option 名称与 `ctp_dyn` 一致，动态加载行情库和交易库时分别指定各自的路径。
 
 ```go
 md := ctp_purego.CreateMdApi(
@@ -31,7 +31,7 @@ td.Init()
 
 可以复用已有的 `thost.MdSpi` 和 `thost.TraderSpi` 实现，也可以嵌入 `BaseMdSpi` 或 `BaseTraderSpi` 后覆盖关注的方法。SDK 拥有回调参数指向的内存，跨回调保留数据时请先复制。结束其他 API 调用后，从业务 goroutine 调用 `Release`；在回调线程内释放可能导致 SDK 等待自身退出。
 
-交易绑定按 6.7.13 头文件覆盖 140 个虚方法、178 个原生回调。和 `ctp_dyn` 一样，`SubscribePrivateTopic` 的序号默认为 1，`TraderSystemInfo` 和 `ReqUserLogin` 的可变参数为旧代码保留；该版 SDK 通过 `RegisterUserSystemInfo`、`SubmitUserSystemInfo` 上报终端信息。
+Windows 和 Linux 的交易绑定覆盖 142 个虚方法、182 个原生回调。和 `ctp_dyn` 一样，`SubscribePrivateTopic` 的序号默认为 1，`TraderSystemInfo` 和 `ReqUserLogin` 的可变参数为旧代码保留；该版 SDK 通过 `RegisterUserSystemInfo`、`SubmitUserSystemInfo` 上报终端信息。
 
 ## Windows amd64 下的 syscall 后端
 
@@ -41,7 +41,7 @@ td.Init()
 - **相比 `ctp`，可以按需部署 DLL。** 和 `ctp_dyn` 一样，创建实例时按路径加载 DLL，无需链接 CTP 导入库。仅使用行情时只需提供行情 DLL。
 - **相比默认的 purego 后端，进一步精简 Go 依赖。** 两种后端都无需 cgo。Windows 下加上 `-tags ctp_syscall` 后，本包只编译 syscall 后端，构建时不再引入 `github.com/ebitengine/purego`。
 
-从仓库根目录用 PowerShell 构建行情示例，运行时仍需提供匹配的 CTP 6.7.13 x64 DLL。
+从仓库根目录用 PowerShell 构建行情示例，运行时仍需提供匹配的 CTP 6.7.16 x64 DLL。
 
 ```powershell
 $env:CGO_ENABLED = "0"
@@ -90,4 +90,4 @@ CGO_ENABLED=0 go test -count=1 -v ./ctp_purego
 
 有 C++ 编译器时，测试会编译独立 SDK 替身，检查虚表槽位、请求参数、原生线程回调和多实例分发。Windows 的替身使用 MSVC 开发者终端。设置 `CTP_MD_LIBRARY` 和 `CTP_TRADER_LIBRARY` 为官方行情库和交易库的绝对路径，可同时运行本机回环验证，无需账号。
 
-修改 SDK 头文件后，在仓库根目录执行 `go generate ./ctp_purego` 可重新生成交易绑定。生成器需要 Python 3，并核对 Linux 和 macOS 头文件的方法顺序及签名。
+修改 SDK 头文件后，在仓库根目录执行 `go generate ./ctp_purego` 可重新生成交易绑定。需要 Python 3 和 PATH 中的 `goctp-gen`。脚本读取 Windows 和 Linux 的 6.7.16 SDK，按官方头文件生成交易虚表。

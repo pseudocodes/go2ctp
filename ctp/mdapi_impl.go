@@ -1,3 +1,5 @@
+//go:build amd64 && (windows || linux)
+
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -97,7 +99,7 @@ func CreateMdApi(options ...MdOption) thost.MdApi {
 	api.apiPtr = uintptr(C._wrap_CThostFtdcMdApi_CreateFtdcMdApi2(C.uintptr_t(api.handle), cflowPath, C._Bool(api.usingUDP), C._Bool(api.multicast), C._Bool(api.production)))
 	if api.apiPtr == 0 {
 		api.handle.Delete()
-		panic("ctp: CreateFtdcMdApi failed (expected CTP 6.7.13 on Windows)")
+		panic("ctp: CreateFtdcMdApi failed (expected CTP 6.7.16 on Windows)")
 	}
 	return api
 }

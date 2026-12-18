@@ -12,5 +12,5 @@ import (
 // go mod vendor considers all build tags except ignore. Keep the SDK available
 // to the linker and loader without embedding it in normal builds.
 //
-//go:embed lib/*/*.so lib/*/*.framework lib/*/*.lib lib/*/*.dll
+//go:embed lib/*/*.so lib/*/*.lib lib/*/*.dll
 var _ embed.FS

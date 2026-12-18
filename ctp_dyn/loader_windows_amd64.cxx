@@ -48,7 +48,7 @@ static Factory loadFactory(void*& handle, const char*& version, const char* path
     }
     version = getVersion();
     if (!ctpVersionMatches(version)) {
-        snprintf(error, 256, "expected CTP 6.7.13, got %s", version ? version : "(null)");
+        snprintf(error, 256, "expected CTP " CTP_EXPECTED_VERSION ", got %s", version ? version : "(null)");
         return nullptr;
     }
     return factory;
