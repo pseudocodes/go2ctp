@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -26,8 +27,12 @@ func TestSDK(t *testing.T) {
 	api.Release()
 }
 
-func TestLibraryPathIsRequired(t *testing.T) {
+func TestConstructorValidation(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing_api_sm.so")
+	syscallError := "syscall backend requires windows/amd64"
+	if runtime.GOOS == "windows" {
+		syscallError = "library path is required"
+	}
 	for _, tc := range []struct {
 		name   string
 		want   string
@@ -37,6 +42,8 @@ func TestLibraryPathIsRequired(t *testing.T) {
 		{"trader/empty", "library path is required", func() { CreateTraderApi(TraderDynamicLibPath("")) }},
 		{"market/missing", missing, func() { CreateMdApi(MdDynamicLibPath(missing)) }},
 		{"trader/missing", missing, func() { CreateTraderApi(TraderDynamicLibPath(missing)) }},
+		{"market/unknown-backend", "unknown backend", func() { CreateMdApi(MdBackend(255)) }},
+		{"trader/syscall", syscallError, func() { CreateTraderApi(TraderBackend(BackendSyscall)) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {

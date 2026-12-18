@@ -72,9 +72,10 @@ func (s *traderProbe) OnErrRtnHedgeCfmAction(_ *thost.CThostFtdcHedgeCfmActionFi
 func TestTraderBindings(t *testing.T) {
 	lib := buildFixture(t, "trader")
 	dir := t.TempDir()
-	stock := CreateTraderApi(TraderDynamicLibPath(lib), TraderFlowPath(filepath.Join(dir, "prod")+string(os.PathSeparator)))
+	backends := fixtureBackends()
+	stock := CreateTraderApi(TraderDynamicLibPath(lib), TraderBackend(backends[0]), TraderFlowPath(filepath.Join(dir, "prod")+string(os.PathSeparator)))
 	defer stock.Release()
-	eval := CreateTraderApi(TraderDynamicLibPath(lib), TraderFlowPath(filepath.Join(dir, "evaluation", "prefix")), TraderProductionMode(false), TraderSystemInfo([]byte("legacy"), 6))
+	eval := CreateTraderApi(TraderDynamicLibPath(lib), TraderBackend(backends[1]), TraderFlowPath(filepath.Join(dir, "evaluation", "prefix")), TraderProductionMode(false), TraderSystemInfo([]byte("legacy"), 6))
 	defer eval.Release()
 	if _, err := os.Stat(filepath.Join(dir, "evaluation")); err != nil {
 		t.Fatal(err)

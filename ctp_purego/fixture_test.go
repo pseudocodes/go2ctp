@@ -12,12 +12,20 @@ import (
 	"github.com/pseudocodes/go2ctp/thost"
 )
 
+// Exercise the default and an explicit backend against the same native library.
+func fixtureBackends() [2]Backend {
+	if runtime.GOOS == "windows" {
+		return [2]Backend{BackendDefault, BackendSyscall}
+	}
+	return [2]Backend{BackendDefault, BackendPurego}
+}
+
 func TestNativeThreadAndVirtualSlots(t *testing.T) {
 	lib := buildFixture(t, "md")
 
 	var apis []thost.MdApi
-	for i := 0; i < 2; i++ {
-		api := CreateMdApi(MdDynamicLibPath(lib), MdUsingUDP(true), MdMultiCast(true), MdProductionMode(false))
+	for i, backend := range fixtureBackends() {
+		api := CreateMdApi(MdDynamicLibPath(lib), MdBackend(backend), MdUsingUDP(true), MdMultiCast(true), MdProductionMode(false))
 		t.Cleanup(api.Release)
 		apis = append(apis, api)
 		spi := &recordingSpi{t: t, id: -123 - i, events: make(chan string, 13)}
