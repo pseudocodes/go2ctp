@@ -10,16 +10,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <iostream>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <string>
 #include <sys/types.h>
 
 #include "mdapi_wrap.h"
+#ifdef _WIN32
+#include "../internal/ctpabi/symbols.h"
+#endif
 
 typedef long long intgo;
 typedef struct
@@ -41,6 +42,8 @@ extern "C" {
 QCTPMdSpi* _wrap_CThostFtdcMdApi_CreateFtdcMdApi()
 {
     CThostFtdcMdApi* pUserApi = CThostFtdcMdApi::CreateFtdcMdApi("./data/", false);
+    if (!pUserApi)
+        return nullptr;
     QCTPMdSpi* pUserSpi = new QCTPMdSpi(pUserApi);
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
@@ -49,7 +52,13 @@ QCTPMdSpi* _wrap_CThostFtdcMdApi_CreateFtdcMdApi()
 QCTPMdSpi* _wrap_CThostFtdcMdApi_CreateFtdcMdApi2(uintptr_t gUserApi, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode)
 {
     // printf("go_user_api %lu\n", gUserApi);
+#ifdef _WIN32
+    if (!ctpVersionMatches(CThostFtdcMdApi::GetApiVersion()))
+        return nullptr;
+#endif
     CThostFtdcMdApi* pUserApi = CThostFtdcMdApi::CreateFtdcMdApi(pszFlowPath, bIsUsingUdp, bIsMulticast, bIsProductionMode);
+    if (!pUserApi)
+        return nullptr;
     QCTPMdSpi* pUserSpi = new QCTPMdSpi(pUserApi, gUserApi);
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
@@ -62,7 +71,8 @@ const char* _wrap_CThostFtdcMdApi_GetApiVersion(QCTPMdSpi* ptr)
 
 void _wrap_CThostFtdcMdApi_Release(QCTPMdSpi* ptr)
 {
-    return ptr->Release();
+    ptr->Release();
+    delete ptr;
 }
 
 void _wrap_CThostFtdcMdApi_Init(QCTPMdSpi* ptr)
