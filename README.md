@@ -1,21 +1,26 @@
 # Go2ctp
 
-上海期货信息技术 CTP 接口 go 语言原生封装，支持生产，测评，OpenCTP, LocalCTP 版本, 适配 Linux, MacOS
+上海期货信息技术 CTP 接口 go 语言原生封装，支持生产，测评，OpenCTP, LocalCTP 版本, 适配 Linux, MacOS, Windows (`amd64`)
 
 对应 Rust 语言封装查看 **[Ctp2rs](https://github.com/pseudocodes/ctp2rs/)** 项目
 
-当前主分支对应 CTP 版本为 `v6.7.13`
+当前主分支对应 CTP 版本为 `v6.7.13`，提供 `ctp`（cgo 静态链接）、`ctp_dyn`（cgo 运行时动态加载）和 `ctp_purego`（无 cgo，支持 `CGO_ENABLED=0`）三种封装方式
 
-| 平台  | 库目录                                              | 说明                                                                                    |
-| ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Linux | `ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64` | `thosttraderapi_se.so` / `thostmduserapi_se.so`                                         |
-| MacOS | `ctp/lib/v6.7.13_MacOS_20260529`                    | `thosttraderapi_se.framework` / `thostmduserapi_se.framework`，x86_64 + arm64 universal |
+| 平台    | 库目录                                              | 说明                                                                                                                         |
+| ------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Linux   | `ctp/lib/v6.7.13_20260225_api_traderapi_se_linux64` | `thosttraderapi_se.so` / `thostmduserapi_se.so`                                                                              |
+| MacOS   | `ctp/lib/v6.7.13_MacOS_20260529`                    | `thosttraderapi_se.framework` / `thostmduserapi_se.framework`，x86_64 + arm64 universal                                      |
+| Windows | `ctp/lib/v6.7.13_20260225_winApi`                   | `thosttraderapi_se.dll` / `thostmduserapi_se.dll`（含 `.lib` 导入库），`amd64`，编译与部署见 [Windows 说明](docs/windows-amd64.md) |
 
 ## Sample
 
-### 静态依赖
-```go
+更多完整示例见 [`sample/`](sample/) 目录（行情 / 交易，涵盖 `ctp`、`ctp_dyn`、`ctp_purego`）。
 
+### 静态依赖 (`ctp`)
+
+> Windows 下使用 `ctp` 需开启 `CGO_ENABLED=1`（支持 MinGW-w64 或 LLVM Clang），运行时将官方 `thostmduserapi_se.dll` / `thosttraderapi_se.dll` 放在可执行文件同目录或加入 `PATH`，详见 FAQ Q.04。
+
+```go
 package main
 
 import (
@@ -70,16 +75,16 @@ func (s *baseSpi) OnFrontDisconnected(nReason int) {
 }
 
 func (s *baseSpi) OnRspUserLogin(pRspUserLogin *thost.CThostFtdcRspUserLoginField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
-	log.Printf("RspUserLogin: %+v\nRspInfo: %+v\n", pRspUserLogin, nil)
-	s.mdapi.SubscribeMarketData("ag2408")
+	log.Printf("RspUserLogin: %+v\nRspInfo: %+v\n", pRspUserLogin, pRspInfo)
+	s.mdapi.SubscribeMarketData("ag2610")
 }
 
 func (s *baseSpi) OnRspSubMarketData(pSpecificInstrument *thost.CThostFtdcSpecificInstrumentField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
-	log.Printf("instrumentID: %+v\n  RspInfo: %+v\n", pSpecificInstrument, nil)
+	log.Printf("instrumentID: %+v\n  RspInfo: %+v\n", pSpecificInstrument, pRspInfo)
 }
 
 func (s *baseSpi) OnRtnDepthMarketData(pDepthMarketData *thost.CThostFtdcDepthMarketDataField) {
-	log.Printf("OnRtnDeptMarketData: %s\n", string(pDepthMarketData.InstrumentID[:7]))
+	log.Printf("OnRtnDepthMarketData: %s\n", pDepthMarketData.InstrumentID.String())
 }
 
 func (s *baseSpi) OnRspError(pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
@@ -88,34 +93,35 @@ func (s *baseSpi) OnRspError(pRspInfo *thost.CThostFtdcRspInfoField, nRequestID 
 
 func main() {
 	mdapi := ctp.CreateMdApi(ctp.MdFlowPath("./data/"), ctp.MdUsingUDP(false), ctp.MdMultiCast(false))
+	defer mdapi.Release()
+
 	baseSpi := CreateBaseSpi()
 	baseSpi.mdapi = mdapi
 	mdapi.RegisterSpi(baseSpi)
 
-	mdapi.RegisterFront("tcp://180.168.146.187:10211")
+	mdapi.RegisterFront("tcp://182.254.243.31:40011") // SimNow 7x24 行情前置
 
 	mdapi.Init()
 
 	println(mdapi.GetApiVersion())
 	println(mdapi.GetTradingDay())
 	// mdapi.Join()
-	//
 	for {
 		time.Sleep(10 * time.Second)
 	}
 }
-
 ```
 
-### 动态库
+### 动态库 (`ctp_dyn`)
+
 ```go
 package main
 
 import (
 	"log"
 	"os"
-	"time"
 	"runtime"
+	"time"
 
 	"github.com/pseudocodes/go2ctp/ctp_dyn"
 	"github.com/pseudocodes/go2ctp/thost"
@@ -130,7 +136,7 @@ type baseSpi struct {
 	investorID string
 	password   string
 
-	ctp.BaseMdSpi
+	ctp_dyn.BaseMdSpi
 	mdapi thost.MdApi
 }
 
@@ -164,16 +170,16 @@ func (s *baseSpi) OnFrontDisconnected(nReason int) {
 }
 
 func (s *baseSpi) OnRspUserLogin(pRspUserLogin *thost.CThostFtdcRspUserLoginField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
-	log.Printf("RspUserLogin: %+v\nRspInfo: %+v\n", pRspUserLogin, nil)
-	s.mdapi.SubscribeMarketData("ag2408")
+	log.Printf("RspUserLogin: %+v\nRspInfo: %+v\n", pRspUserLogin, pRspInfo)
+	s.mdapi.SubscribeMarketData("ag2610")
 }
 
 func (s *baseSpi) OnRspSubMarketData(pSpecificInstrument *thost.CThostFtdcSpecificInstrumentField, pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
-	log.Printf("instrumentID: %+v\n  RspInfo: %+v\n", pSpecificInstrument, nil)
+	log.Printf("instrumentID: %+v\n  RspInfo: %+v\n", pSpecificInstrument, pRspInfo)
 }
 
 func (s *baseSpi) OnRtnDepthMarketData(pDepthMarketData *thost.CThostFtdcDepthMarketDataField) {
-	log.Printf("OnRtnDeptMarketData: %s\n", string(pDepthMarketData.InstrumentID[:7]))
+	log.Printf("OnRtnDepthMarketData: %s\n", pDepthMarketData.InstrumentID.String())
 }
 
 func (s *baseSpi) OnRspError(pRspInfo *thost.CThostFtdcRspInfoField, nRequestID int, bIsLast bool) {
@@ -182,26 +188,38 @@ func (s *baseSpi) OnRspError(pRspInfo *thost.CThostFtdcRspInfoField, nRequestID 
 
 func main() {
 	var (
-		mdapi     thost.MdApi
-		frontAddr string
-		
-		CTPLibPathMacos = "/the/user/path/to/thostmduserapi_se.framework/thostmduserapi_se"
-		CTPLibPathLinux = "/the/user/path/to/thostmduserapi_se.so"
-		TTSLibPathMacos = "/the/user/path/to/openctp/thostmduserapi_se.dylib"
+		mdapi       thost.MdApi
+		libPath     string
+		SimnowFront = "tcp://182.254.243.31:40011" // SimNow 7x24 行情前置
+
+		CTPLibPathMacos   = "/the/user/path/to/thostmduserapi_se.framework/thostmduserapi_se"
+		CTPLibPathLinux   = "/the/user/path/to/thostmduserapi_se.so"
+		CTPLibPathWindows = "/the/user/path/to/thostmduserapi_se.dll"
+		// TTSLibPathMacos = "/the/user/path/to/openctp/thostmduserapi_se.dylib"
 	)
-	if runtime.GOOS == "darwin" {
-		mdapi = ctp_dyn.CreateMdApi(ctp_dyn.MdDynamicLibPath(CTPLibPathMacos), ctp_dyn.MdFlowPath("./data/"), ctp_dyn.MdUsingUDP(false), ctp_dyn.MdMultiCast(false))
-		frontAddr = SimnowFront
-	} else if runtime.GOOS == "linux" {
-		mdapi = ctp_dyn.CreateMdApi(ctp_dyn.MdDynamicLibPath(CTPLibPathLinux), ctp_dyn.MdFlowPath("./data/"), ctp_dyn.MdUsingUDP(false), ctp_dyn.MdMultiCast(false))
-		frontAddr = SimnowFront
+
+	switch runtime.GOOS {
+	case "darwin":
+		libPath = CTPLibPathMacos
+	case "linux":
+		libPath = CTPLibPathLinux
+	case "windows":
+		libPath = CTPLibPathWindows
 	}
+
+	mdapi = ctp_dyn.CreateMdApi(
+		ctp_dyn.MdDynamicLibPath(libPath),
+		ctp_dyn.MdFlowPath("./data/"),
+		ctp_dyn.MdUsingUDP(false),
+		ctp_dyn.MdMultiCast(false),
+	)
+	defer mdapi.Release()
 
 	baseSpi := CreateBaseSpi()
 	baseSpi.mdapi = mdapi
 	mdapi.RegisterSpi(baseSpi)
 
-	mdapi.RegisterFront(frontAddr)
+	mdapi.RegisterFront(SimnowFront)
 
 	mdapi.Init()
 
@@ -214,6 +232,32 @@ func main() {
 	}
 }
 ```
+
+### 无 CGO 动态库 (`ctp_purego`)
+
+`ctp_purego` 与 `ctp_dyn` 保持一致的构造接口与 `thost` SPI 定义，可直接在 `CGO_ENABLED=0` 下编译，无需配置 C/C++ 工具链（适配 Linux `amd64`、MacOS `amd64`/`arm64`、Windows `amd64`）。
+
+```go
+// 业务 SPI 可直接复用 thost.MdSpi / 嵌入 ctp_purego.BaseMdSpi
+mdapi := ctp_purego.CreateMdApi(
+	ctp_purego.MdDynamicLibPath(libPath), // .so / .framework 二进制 / .dll
+	ctp_purego.MdFlowPath("./data/"),
+	// Windows amd64 下还可按实例切换至原生 syscall 后端（或编译时传 -tags ctp_syscall）
+	// ctp_purego.MdBackend(ctp_purego.BackendSyscall),
+)
+defer mdapi.Release()
+
+mdapi.RegisterSpi(baseSpi)
+mdapi.RegisterFront("tcp://182.254.243.31:40011")
+mdapi.Init()
+```
+
+```shell
+# 无需 C/C++ 编译器即可构建
+?> cd sample/purego_market && CGO_ENABLED=0 go build -o purego_market .
+```
+
+详细用法及交易示例见 [ctp_purego/README.md](ctp_purego/README.md)、[sample/purego_market](sample/purego_market/main.go) 与 [sample/purego_trader](sample/purego_trader/main.go)。
 
 
 
@@ -253,18 +297,27 @@ func main() {
 > * 运行时多个 API 实例共存，不同平台的 API 实例可以同时存在一个进程空间中，例如可以同时连接实盘， SIMNOW， OPENCTP
 > * 全局指针 map 采用了标准库中的 cgo.Handle 无并发问题
 
-**Q.04**: 为什么不提供 Windows 平台支持
+**Q.04**: Windows 平台支持情况及编译说明
 
-**A.04**: 开发者没有 Windows 环境，不想装虚拟机，有兴趣的开发者可以提 PR
+**A.04**: 自 `v6.7.13` 起已提供 Windows (`amd64`) 平台支持，详细设计与验证说明见 [docs/windows-amd64.md](docs/windows-amd64.md)
+> * **无 cgo 方式 (`ctp_purego`)**：无需配置 C/C++ 工具链，`CGO_ENABLED=0` 即可编译，运行时通过 `MdDynamicLibPath` / `TraderDynamicLibPath` 指定官方 `.dll`；Windows 下还支持通过 `MdBackend(ctp_purego.BackendSyscall)` / `TraderBackend(ctp_purego.BackendSyscall)` 或 `-tags ctp_syscall` 切换至原生 `syscall` 后端
+> * **cgo 方式 (`ctp` / `ctp_dyn`)**：需开启 `CGO_ENABLED=1`，支持两套 64 位工具链：
+>   * **MinGW-w64（默认）**：将完整的 MSYS2 UCRT64 `bin` 目录加入 `PATH`，设置 `CC=gcc`、`CXX=g++`
+>   * **LLVM Clang (MSVC)**：在 Visual Studio x64 开发者环境中将 LLVM 加入 `PATH`，设置 `CC=clang`、`CXX=clang++`（确认 `clang -dumpmachine` 为 `x86_64-pc-windows-msvc`）
+> * **部署与运行库**：
+>   * `ctp` 使用官方 `.lib` 导入库做链接期绑定，部署时需将 `thostmduserapi_se.dll` 和 `thosttraderapi_se.dll` 放在可执行文件同目录或 `PATH` 中
+>   * `ctp_dyn` 在运行时按路径加载 DLL，支持相对路径、空格和中文目录
+>   * Windows 下 cgo 默认传入 `-static` 静态链接 MinGW 运行库，避免额外部署 GCC / C++ / winpthread DLL；如需与其他 cgo 库共享运行库，编译时加 `-tags ctp_shared_runtime`
+> * 当前验证范围为官方 `v6.7.13` Windows `amd64`，暂不保证 Windows `386` / `arm64` 以及 Windows 版 OpenCTP / TTS / LocalCTP 的 ABI 兼容性
 
-**Q.05**: ctp 目录和 ctp_dyn 目录的封装有什么不同
+**Q.05**: `ctp`、`ctp_dyn` 和 `ctp_purego` 目录的封装有什么不同
 
 **A.05**: 
-> * ctp 的封装来自 [*pseudocodes/goctp*](https://github.com/pseudocodes/goctp), 剔除了 *lite* 和 *convert* 相关代码，原则上只提供一层封装，直接桥接 cgo 空间回调过来的数据
-> * ctp 目录属于静态编译链接，其他项目采用该目录下的代码，依赖的动态库的路径会在编译构建期完成初始绑定，默认路径为 go2ctp 库的存放路径，只部署二进制程序在 Linux 环境需要设置 LD_LIBRARY_PATH 环境变量来提供依赖的 ctp 动态库路径; MacOS 环境一般不用再独立设置 `@rpath`，推荐 MacOS 环境采用 ctp_dyn 依赖
-> * ctp_dyn 封装方式采用了读取动态库符号的方式，通过在运行时提供动态库的路径，完成 API 实例对象的生成和绑定，理论上 ctp_dyn 的封装方式更灵活方便，可以通过配置的方式动态的替换 linux 下不同平台的库，包括官方生产和测评版本，rohan(融航)，openctp-tts 平台，无需再编译项目代码. ctp_dyn 同时支持 openctp 的 MacOS 版本 dylib
-> * ctp_dyn 使用需要用户明确提供动态库地址，部署时需要动态库与二进制程序一起部署
->
+> * `ctp` 的封装来自 [*pseudocodes/goctp*](https://github.com/pseudocodes/goctp), 剔除了 *lite* 和 *convert* 相关代码，原则上只提供一层封装，直接桥接 cgo 空间回调过来的数据
+> * `ctp` 目录属于静态编译链接，其他项目采用该目录下的代码，依赖的动态库路径会在编译构建期完成初始绑定，默认路径为 go2ctp 库的存放路径；部署二进制程序时，Linux 需设置 `LD_LIBRARY_PATH`，Windows 需将官方 `.dll` 放到可执行文件同目录或 `PATH` 中，MacOS 一般不用独立设置 `@rpath`，但推荐 MacOS 环境采用 `ctp_dyn` 或 `ctp_purego`
+> * `ctp_dyn` 封装方式采用了运行时读取动态库符号的方式，通过提供动态库路径完成 API 实例对象的生成和绑定，可以通过配置动态替换不同平台的库（Linux `.so`、MacOS `.framework`/`.dylib`、Windows `.dll`），包括官方生产和测评版本，rohan(融航)，openctp-tts 等，无需重新编译项目代码
+> * `ctp_purego` 无需 cgo（`CGO_ENABLED=0`），通过 `purego`（Windows `amd64` 还可选原生 `syscall` 后端）在运行时按虚表直接调用官方 `v6.7.13` 动态库，对外 `thost` 接口及构造选项与 `ctp_dyn` 一致，适合不想依赖 C/C++ 工具链的场景，详见 [ctp_purego/README.md](ctp_purego/README.md)
+> * `ctp_dyn` 与 `ctp_purego` 均需要用户明确提供动态库地址，部署时需要动态库与二进制程序一起部署
 
 **Q.06**: MacOS 环境下上期 CTP 编译运行问题
 
@@ -304,12 +357,14 @@ virtual int ReqUserLogin(CThostFtdcReqUserLoginField* pReqUserLoginField, int nR
 * `6.7.11` 分支 `ctp_dyn` 不兼容之前任何版本；
 * `6.7.13` 分支 `ctp_dyn` 不兼容之前任何版本，该版本新增了多个虚函数并调整了 `SubscribePrivateTopic` 的参数，类方法内存布局与 `6.7.11` 不同；MacOS 与 Linux 的封装代码自该版本起完全一致；
 * 存在能够强制加载低版本动态库函数的封装方案，但是考虑到生产环境下应不隐藏风险，尽早抛出错误的原则，未采用强制加载的封装方案.
-* 此外，请注意开发环境的区别，不要在 MacOS 环境下加载 so 动态库
+* 此外，请注意开发环境的区别，不要混用不同平台的动态库（例如在 MacOS 下加载 `.so` 或在 Linux 下加载 `.dll`）
 
 
 ## 注意事项
-* 使用 ctp_dyn 时请对齐分支版本以及动态库版本
+* 使用 `ctp_dyn` / `ctp_purego` 时请对齐分支版本以及动态库版本
 * MacOS 环境下如出现编译后运行无响应，可以排查系统以及 Go 版本
+* Windows 环境下使用 cgo（`ctp` / `ctp_dyn`）如遇找不到 `gcc` 或缺少 `libgmp-10.dll` 等编译问题，可通过 `go env CGO_ENABLED CC CXX` 检查工具链配置，或直接改用无 cgo 的 `ctp_purego`
+* 释放实例时请在业务 goroutine 中其他 API 调用结束后调用 `Release()`，避免在 SPI 回调线程内直接释放
 
  
 ## 同类项目
