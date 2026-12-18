@@ -35,7 +35,7 @@ extern void _wrap_tts_CThostFtdcMdApi_Release(uintptr_t);
 
 extern void _wrap_tts_CThostFtdcMdApi_Init(uintptr_t);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_Join(uintptr_t);
+extern int _wrap_tts_CThostFtdcMdApi_Join(uintptr_t);
 
 extern const char * _wrap_tts_CThostFtdcMdApi_GetTradingDay(uintptr_t);
 
@@ -47,19 +47,19 @@ extern void _wrap_tts_CThostFtdcMdApi_RegisterFensUserInfo(uintptr_t, struct CTh
 
 extern void _wrap_tts_CThostFtdcMdApi_RegisterSpi(uintptr_t, uintptr_t);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_SubscribeMarketData(uintptr_t, char **, int);
+extern int _wrap_tts_CThostFtdcMdApi_SubscribeMarketData(uintptr_t, char **, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_UnSubscribeMarketData(uintptr_t, char **, int);
+extern int _wrap_tts_CThostFtdcMdApi_UnSubscribeMarketData(uintptr_t, char **, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_SubscribeForQuoteRsp(uintptr_t, char **, int);
+extern int _wrap_tts_CThostFtdcMdApi_SubscribeForQuoteRsp(uintptr_t, char **, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_UnSubscribeForQuoteRsp(uintptr_t, char **, int);
+extern int _wrap_tts_CThostFtdcMdApi_UnSubscribeForQuoteRsp(uintptr_t, char **, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_ReqUserLogin(uintptr_t, struct CThostFtdcReqUserLoginField *, int);
+extern int _wrap_tts_CThostFtdcMdApi_ReqUserLogin(uintptr_t, struct CThostFtdcReqUserLoginField *, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_ReqUserLogout(uintptr_t, struct CThostFtdcUserLogoutField *, int);
+extern int _wrap_tts_CThostFtdcMdApi_ReqUserLogout(uintptr_t, struct CThostFtdcUserLogoutField *, int);
 
-extern int64_t _wrap_tts_CThostFtdcMdApi_ReqQryMulticastInstrument(uintptr_t, struct CThostFtdcQryMulticastInstrumentField *, int);
+extern int _wrap_tts_CThostFtdcMdApi_ReqQryMulticastInstrument(uintptr_t, struct CThostFtdcQryMulticastInstrumentField *, int);
 
 */
 import "C"
