@@ -21,7 +21,7 @@ package ctp_dyn
 
 extern uintptr_t _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi();
 extern uintptr_t _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi2(uintptr_t, char *);
-extern uintptr_t _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(uintptr_t, char*, char *, _Bool);
+extern uintptr_t _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(uintptr_t, char*, char *, _Bool, char*);
 
 // extern CThostFtdcTraderApi * _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi(uintptr_t, const char *);
 
@@ -350,25 +350,20 @@ func TraderProductionMode(production bool) TraderOption {
 	}
 }
 
-// checkDynamicLibPath 校验运行时传入的动态库路径是否符合当前平台
-//
-// Linux 下要求 .so 文件; MacOS 下除 OpenCTP 提供的 .dylib 之外，
-// 还需要支持上期官方 .framework 包中不带扩展名的二进制，例如
-// ctp/lib/v6.7.13_MacOS_20260529/thosttraderapi_se.framework/Versions/A/thosttraderapi_se
-func checkDynamicLibPath(path string) error {
-	ext := filepath.Ext(path)
-	switch runtime.GOOS {
-	case "linux":
-		if ext != ".so" {
-			return fmt.Errorf("no .so file in path: %s", path)
-		}
-	case "darwin":
-		if ext != ".dylib" && !strings.Contains(path, ".framework/") {
-			return fmt.Errorf("no .dylib file or .framework binary in path: %s", path)
-		}
+// Windows resolves the DLL path before calling LoadLibraryExW. Keep Unix
+// loader search paths (including bare library names) unchanged.
+func dynamicLibPath(path string) string {
+	if runtime.GOOS != "windows" {
+		return path
 	}
-
-	return nil
+	if strings.IndexByte(path, 0) >= 0 || !strings.EqualFold(filepath.Ext(path), ".dll") {
+		panic(fmt.Errorf("ctp_dyn: expected a Windows DLL path, got %q", path))
+	}
+	full, err := filepath.Abs(path)
+	if err != nil {
+		panic(err)
+	}
+	return full
 }
 
 func TraderDynamicLibPath(path string) TraderOption {
@@ -389,19 +384,15 @@ func CreateTraderApi(options ...TraderOption) thost.TraderApi {
 		flowPath:   defaultFlowPath,
 		production: defaultIsProductionMode,
 	}
-	api.handle = cgo.NewHandle(api)
 	for _, opt := range options {
 		opt(api)
 	}
+	if strings.IndexByte(api.flowPath, 0) >= 0 {
+		panic("ctp_dyn: NUL in flow path")
+	}
+	api.dllPath = dynamicLibPath(api.dllPath)
 	if api.flowPath != "" {
-		var err error
-		if strings.HasSuffix(api.flowPath, "/") {
-			err = os.MkdirAll(api.flowPath, os.ModePerm)
-		} else {
-			parentDir := filepath.Dir(api.flowPath)
-			err = os.MkdirAll(parentDir, os.ModePerm)
-		}
-		if err != nil && !os.IsExist(err) {
+		if err := os.MkdirAll(filepath.Dir(api.flowPath), os.ModePerm); err != nil {
 			panic(err)
 		}
 	}
@@ -412,9 +403,13 @@ func CreateTraderApi(options ...TraderOption) thost.TraderApi {
 	cdllPath := C.CString(api.dllPath)
 	defer C.free(unsafe.Pointer(cdllPath))
 
-	// api.apiPtr = uintptr(C._wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi2(C.uintptr_t(handle), cflowPath))
-	api.apiPtr = uintptr(C._wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(C.uintptr_t(api.handle), cdllPath, cflowPath, C._Bool(api.production)))
-
+	api.handle = cgo.NewHandle(api)
+	var message [256]C.char
+	api.apiPtr = uintptr(C._wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(C.uintptr_t(api.handle), cdllPath, cflowPath, C._Bool(api.production), &message[0]))
+	if api.apiPtr == 0 {
+		api.handle.Delete()
+		panic(fmt.Errorf("ctp_dyn: create TraderApi from %q: %s", api.dllPath, C.GoString(&message[0])))
+	}
 	return api
 }
 
@@ -428,8 +423,11 @@ func (s *TraderApi) GetApiVersion() string {
 // 删除接口对象本身
 // /@remark 不再使用本接口对象时,调用该函数删除接口对象
 func (s *TraderApi) Release() {
-	C._wrap_tts_CThostFtdcTraderApi_RegisterSpi(C.uintptr_t(s.apiPtr), C.uintptr_t(0))
+	if s.apiPtr == 0 {
+		return
+	}
 	C._wrap_tts_CThostFtdcTraderApi_Release(C.uintptr_t(s.apiPtr))
+	s.apiPtr = 0
 	if s.handle != 0 {
 		s.handle.Delete()
 		s.handle = 0
@@ -2162,12 +2160,6 @@ func wrap_tts_TraderOnRspQryOffsetSetting(v uintptr, pOffsetSetting *C.struct_CT
 func wrap_tts_TraderOnRspGenSMSCode(v uintptr, pRspGenSMSCode *C.struct_CThostFtdcRspGenSMSCodeField, pRspInfo *C.struct_CThostFtdcRspInfoField, nRequestID C.int, bIsLast C._Bool) {
 	api := cgo.Handle(v).Value().(*TraderApi)
 	api.spi.OnRspGenSMSCode((*thost.CThostFtdcRspGenSMSCodeField)(unsafe.Pointer(pRspGenSMSCode)), (*thost.CThostFtdcRspInfoField)(unsafe.Pointer(pRspInfo)), int(nRequestID), bool(bIsLast))
-}
-
-//export wrap_tts_TraderOnRtnSMSVerifyInfoFromSec
-func wrap_tts_TraderOnRtnSMSVerifyInfoFromSec(v uintptr, pSMSVerifyInfoFromSec *C.struct_CThostFtdcSMSVerifyInfoFromSecField) {
-	api := cgo.Handle(v).Value().(*TraderApi)
-	api.spi.OnRtnSMSVerifyInfoFromSec((*thost.CThostFtdcSMSVerifyInfoFromSecField)(unsafe.Pointer(pSMSVerifyInfoFromSec)))
 }
 
 //export wrap_tts_TraderOnRspSpdApply

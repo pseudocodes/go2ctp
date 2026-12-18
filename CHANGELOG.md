@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased] - 2026-12-18
+
+### Added
+
+- 新增 Windows amd64 官方 CTP 6.7.13 SDK。`ctp` 和 `ctp_dyn` 均支持使用 MinGW-w64 或 LLVM Clang 编译。前者通过导入库链接，启动时需要行情和交易 DLL，后者在创建实例时按路径加载 DLL。
+- 新增 `ctp_purego` 行情和交易接口，支持在 Windows amd64、Linux amd64 和 macOS amd64/arm64 上使用 `CGO_ENABLED=0` 构建。运行时通过 `MdDynamicLibPath` 和 `TraderDynamicLibPath` 指定对应的 SDK 动态库。
+- Windows 下的 `ctp_purego` 默认使用 purego，可通过 `MdBackend` 和 `TraderBackend` 为单个实例选择 `BackendSyscall`，也可使用 `-tags ctp_syscall` 仅编译 syscall 后端。
+- 新增 SimNow 行情订阅和交易查询示例，补充 SDK 回环、原生线程回调及多实例测试。
+
+### Changed
+
+- Windows 下的 cgo 封装默认静态链接 MinGW 运行库，需要共享运行库时可使用 `-tags ctp_shared_runtime`。CTP DLL 仍需单独部署。
+- Windows amd64 关闭 cgo 时，导入 `ctp` 或 `ctp_dyn` 会触发编译期提示。仅复用 SPI 基类的无 cgo 项目可改用 `ctp_purego.BaseMdSpi` 和 `ctp_purego.BaseTraderSpi`。
+- 移除官方 6.7.13 SDK 未声明的 `thost.TraderSpi.OnRtnSMSVerifyInfoFromSec`，同步移除 `ctp` 和 `ctp_dyn` 的 `BaseTraderSpi` 对应方法及 `OnRtnSMSVerifyInfoFromSecCallback` 字段。使用该字段初始化 SPI 的代码需删除对应赋值。
+
+### Fixed
+
+- 修正 `ctp_dyn` 行情接口的 cgo 返回值声明，保留 C `int` 返回的负数。
+- 修复下游项目执行 `go mod vendor` 后缺少 SDK 文件和共享头文件的问题。`ctp_dyn` 仅收集编译所需的头文件，`ctp` 额外收集链接和运行所需的库，`ctp_purego` 不引入 SDK 文件。
+
 ## [Unreleased] - 2026-08-08
 
 ### Added

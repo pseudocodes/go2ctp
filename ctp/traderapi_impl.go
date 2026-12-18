@@ -323,26 +323,27 @@ func CreateTraderApi(options ...TraderOption) thost.TraderApi {
 		flowPath:   defaultFlowPath,
 		production: defaultIsProductionMode,
 	}
-	api.handle = cgo.NewHandle(api)
 	for _, opt := range options {
 		opt(api)
 	}
+	if strings.IndexByte(api.flowPath, 0) >= 0 {
+		panic("ctp: NUL in flow path")
+	}
 	if api.flowPath != "" {
-		var err error
-		if strings.HasSuffix(api.flowPath, "/") {
-			err = os.MkdirAll(api.flowPath, os.ModePerm)
-		} else {
-			parentDir := filepath.Dir(api.flowPath)
-			err = os.MkdirAll(parentDir, os.ModePerm)
-		}
-		if err != nil && !os.IsExist(err) {
+		if err := os.MkdirAll(filepath.Dir(api.flowPath), os.ModePerm); err != nil {
 			panic(err)
 		}
 	}
+
 	cflowPath := C.CString(api.flowPath)
 	defer C.free(unsafe.Pointer(cflowPath))
 
+	api.handle = cgo.NewHandle(api)
 	api.apiPtr = uintptr(C._wrap_CThostFtdcTraderApi_CreateFtdcTraderApi2(C.uintptr_t(api.handle), cflowPath, C._Bool(api.production)))
+	if api.apiPtr == 0 {
+		api.handle.Delete()
+		panic("ctp: CreateFtdcTraderApi failed (expected CTP 6.7.13 on Windows)")
+	}
 	return api
 }
 
@@ -356,8 +357,12 @@ func (s *TraderApi) GetApiVersion() string {
 // 删除接口对象本身
 // /@remark 不再使用本接口对象时,调用该函数删除接口对象
 func (s *TraderApi) Release() {
+	if s.apiPtr == 0 {
+		return
+	}
 	C._wrap_CThostFtdcTraderApi_RegisterSpi(C.uintptr_t(s.apiPtr), C.uintptr_t(0))
 	C._wrap_CThostFtdcTraderApi_Release(C.uintptr_t(s.apiPtr))
+	s.apiPtr = 0
 	if s.handle != 0 {
 		s.handle.Delete()
 		s.handle = 0
@@ -2097,12 +2102,6 @@ func wrapTraderOnRspQryOffsetSetting(v uintptr, pOffsetSetting *C.struct_CThostF
 func wrapTraderOnRspGenSMSCode(v uintptr, pRspGenSMSCode *C.struct_CThostFtdcRspGenSMSCodeField, pRspInfo *C.struct_CThostFtdcRspInfoField, nRequestID C.int, bIsLast C._Bool) {
 	api := cgo.Handle(v).Value().(*TraderApi)
 	api.spi.OnRspGenSMSCode((*thost.CThostFtdcRspGenSMSCodeField)(unsafe.Pointer(pRspGenSMSCode)), (*thost.CThostFtdcRspInfoField)(unsafe.Pointer(pRspInfo)), int(nRequestID), bool(bIsLast))
-}
-
-//export wrapTraderOnRtnSMSVerifyInfoFromSec
-func wrapTraderOnRtnSMSVerifyInfoFromSec(v uintptr, pSMSVerifyInfoFromSec *C.struct_CThostFtdcSMSVerifyInfoFromSecField) {
-	api := cgo.Handle(v).Value().(*TraderApi)
-	api.spi.OnRtnSMSVerifyInfoFromSec((*thost.CThostFtdcSMSVerifyInfoFromSecField)(unsafe.Pointer(pSMSVerifyInfoFromSec)))
 }
 
 //export wrapTraderOnRspSpdApply

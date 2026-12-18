@@ -17,9 +17,10 @@ class TTSCTPMdSpi : public CThostFtdcMdSpi {
 public:
     TTSCTPMdSpi(CThostFtdcMdApi* pUserApi);
     TTSCTPMdSpi(CThostFtdcMdApi* pUserApi, uintptr_t gUserApi);
-    TTSCTPMdSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode);
+    TTSCTPMdSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode, char* error);
     TTSCTPMdSpi();
     virtual ~TTSCTPMdSpi();
+    bool IsValid() const { return pUserApi != nullptr; }
 
     // 当客户端与交易后台建立起通信连接时（还未登录前），该方法被调用。
     void OnFrontConnected();
@@ -143,9 +144,12 @@ public:
     int ReqQryMulticastInstrument(CThostFtdcQryMulticastInstrumentField* pQryMulticastInstrument, int nRequestID);
 
 private:
-    CThostFtdcMdApi* pUserApi;
+    CThostFtdcMdApi* pUserApi = nullptr;
     uintptr_t gUserApi;
-    void* dllHandle;
+    void* dllHandle = nullptr;
+#ifdef _WIN32
+    const char* apiVersion = nullptr;
+#endif
 };
 
 #endif // end _MDAPI_WRAP_H_
