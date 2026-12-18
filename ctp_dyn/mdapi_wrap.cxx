@@ -10,7 +10,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -18,8 +20,6 @@
 #include <string.h>
 #include <sys/types.h>
 
-#include <iostream>
-#include <string>
 
 #include "ThostFtdcMdApi.h"
 #include "ThostFtdcTraderApi.h"
@@ -28,8 +28,10 @@
 
 #include "mdapi_wrap.h"
 
+#ifndef _WIN32
 const char* MdApiCreateSymbol = "_ZN15CThostFtdcMdApi15CreateFtdcMdApiEPKcbbb";
 const char* MdApiVersionSymbol = "_ZN15CThostFtdcMdApi13GetApiVersionEv";
+#endif
 
 typedef long long intgo;
 typedef struct
@@ -67,12 +69,18 @@ TTSCTPMdSpi* _wrap_tts_CThostFtdcMdApi_CreateFtdcMdApi2(uintptr_t gUserApi, cons
     return nullptr;
 }
 
-TTSCTPMdSpi* _wrap_tts_CThostFtdcMdApi_CreateFtdcMdApi3(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode)
+TTSCTPMdSpi* _wrap_tts_CThostFtdcMdApi_CreateFtdcMdApi3(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode, char* error)
 {
     // printf("go_user_api %lu\n", gUserApi);
     // CThostFtdcMdApi* pUserApi = CThostFtdcMdApi::CreateFtdcMdApi(pszFlowPath, bIsUsingUdp, bIsMulticast);
     // TTSCTPMdSpi* pUserSpi = new TTSCTPMdSpi(pUserApi, gUserApi);
-    TTSCTPMdSpi* pUserSpi = new TTSCTPMdSpi(gUserApi, pszDLLPath, pszFlowPath, bIsUsingUdp, bIsMulticast, bIsProductionMode);
+    TTSCTPMdSpi* pUserSpi = new TTSCTPMdSpi(gUserApi, pszDLLPath, pszFlowPath, bIsUsingUdp, bIsMulticast, bIsProductionMode, error);
+    if (!pUserSpi->IsValid()) {
+        delete pUserSpi;
+        if (!error[0])
+            snprintf(error, 256, "SDK factory returned null");
+        return nullptr;
+    }
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
 }
@@ -88,7 +96,13 @@ const char* _wrap_tts_CThostFtdcMdApi_GetApiVersion(TTSCTPMdSpi* pMdApi)
 ///@remark 不再使用本接口对象时,调用该函数删除接口对象
 void _wrap_tts_CThostFtdcMdApi_Release(TTSCTPMdSpi* pMdApi)
 {
-    return pMdApi->Release();
+#ifdef _WIN32
+    // The destructor detaches the SPI and releases the API before FreeLibrary.
+    delete pMdApi;
+#else
+    pMdApi->RegisterSpi(nullptr);
+    pMdApi->Release();
+#endif
 }
 
 // 初始化
@@ -315,7 +329,8 @@ TTSCTPMdSpi::TTSCTPMdSpi(CThostFtdcMdApi* pUserApi, uintptr_t gUserApi)
     this->gUserApi = gUserApi;
 }
 
-TTSCTPMdSpi::TTSCTPMdSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode)
+#ifndef _WIN32
+TTSCTPMdSpi::TTSCTPMdSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, const bool bIsUsingUdp, const bool bIsMulticast, bool bIsProductionMode, char*)
 {
     typedef CThostFtdcMdApi* (*MdApiCreator)(const char*, const bool, const bool, bool);
     dllHandle = dlopen(pszDLLPath, RTLD_NOW);
@@ -342,6 +357,7 @@ TTSCTPMdSpi::~TTSCTPMdSpi()
         dlclose(dllHandle);
     }
 }
+#endif
 
 uintptr_t _wrap_tts_CThostFtdcMdApi_DestroyUserMdApi(TTSCTPMdSpi* pMdApi)
 {
@@ -351,6 +367,7 @@ uintptr_t _wrap_tts_CThostFtdcMdApi_DestroyUserMdApi(TTSCTPMdSpi* pMdApi)
 
 // 获取API的版本信息
 ///@retrun 获取到的版本号
+#ifndef _WIN32
 const char* TTSCTPMdSpi::GetApiVersion()
 {
     typedef const char* (*GetApiVersion)();
@@ -358,6 +375,7 @@ const char* TTSCTPMdSpi::GetApiVersion()
     // return this->pUserApi->GetApiVersion();
     return getVersion();
 }
+#endif
 
 // 删除接口对象本身
 ///@remark 不再使用本接口对象时,调用该函数删除接口对象

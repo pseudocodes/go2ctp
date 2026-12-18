@@ -78,27 +78,27 @@ func CreateMdApi(options ...MdOption) thost.MdApi {
 		multicast:  defaultIsMulticast,
 		production: defaultIsProductionMode,
 	}
-	api.handle = cgo.NewHandle(api)
 	for _, opt := range options {
 		opt(api)
 	}
+	if strings.IndexByte(api.flowPath, 0) >= 0 {
+		panic("ctp: NUL in flow path")
+	}
 	if api.flowPath != "" {
-		var err error
-		if strings.HasSuffix(api.flowPath, "/") {
-			err = os.MkdirAll(api.flowPath, os.ModePerm)
-		} else {
-			parentDir := filepath.Dir(api.flowPath)
-			err = os.MkdirAll(parentDir, os.ModePerm)
-		}
-		if err != nil && !os.IsExist(err) {
+		if err := os.MkdirAll(filepath.Dir(api.flowPath), os.ModePerm); err != nil {
 			panic(err)
 		}
 	}
+
 	cflowPath := C.CString(api.flowPath)
 	defer C.free(unsafe.Pointer(cflowPath))
 
+	api.handle = cgo.NewHandle(api)
 	api.apiPtr = uintptr(C._wrap_CThostFtdcMdApi_CreateFtdcMdApi2(C.uintptr_t(api.handle), cflowPath, C._Bool(api.usingUDP), C._Bool(api.multicast), C._Bool(api.production)))
-
+	if api.apiPtr == 0 {
+		api.handle.Delete()
+		panic("ctp: CreateFtdcMdApi failed (expected CTP 6.7.13 on Windows)")
+	}
 	return api
 }
 
@@ -112,8 +112,12 @@ func (s *MdApi) GetApiVersion() string {
 // 删除接口对象本身
 // /@remark 不再使用本接口对象时,调用该函数删除接口对象
 func (s *MdApi) Release() {
+	if s.apiPtr == 0 {
+		return
+	}
 	C._wrap_CThostFtdcMdApi_RegisterSpi(C.uintptr_t(s.apiPtr), C.uintptr_t(0))
 	C._wrap_CThostFtdcMdApi_Release(C.uintptr_t(s.apiPtr))
+	s.apiPtr = 0
 	if s.handle != 0 {
 		s.handle.Delete()
 		s.handle = 0
@@ -178,7 +182,7 @@ func (s *MdApi) RegisterSpi(pSpi thost.MdSpi) {
 // /@param nCount 要订阅/退订行情的合约个数
 // /@remark
 func (s *MdApi) SubscribeMarketData(instrumentIDs ...string) int {
-	cinlist := []*C.char{}
+	var cinlist []*C.char
 	for _, ins := range instrumentIDs {
 		cinlist = append(cinlist, C.CString(ins))
 	}
@@ -187,7 +191,7 @@ func (s *MdApi) SubscribeMarketData(instrumentIDs ...string) int {
 			C.free(unsafe.Pointer(cinlist[i]))
 		}
 	}()
-	return (int)(C._wrap_CThostFtdcMdApi_SubscribeMarketData(C.uintptr_t(s.apiPtr), (**C.char)(unsafe.Pointer(&cinlist[0])), C.int(len(cinlist))))
+	return (int)(C._wrap_CThostFtdcMdApi_SubscribeMarketData(C.uintptr_t(s.apiPtr), unsafe.SliceData(cinlist), C.int(len(cinlist))))
 }
 
 // 退订行情。
@@ -195,7 +199,7 @@ func (s *MdApi) SubscribeMarketData(instrumentIDs ...string) int {
 // /@param nCount 要订阅/退订行情的合约个数
 // /@remark
 func (s *MdApi) UnSubscribeMarketData(instrumentIDs ...string) int {
-	cinlist := []*C.char{}
+	var cinlist []*C.char
 	for _, ins := range instrumentIDs {
 		cinlist = append(cinlist, C.CString(ins))
 	}
@@ -204,7 +208,7 @@ func (s *MdApi) UnSubscribeMarketData(instrumentIDs ...string) int {
 			C.free(unsafe.Pointer(cinlist[i]))
 		}
 	}()
-	return (int)(C._wrap_CThostFtdcMdApi_UnSubscribeMarketData(C.uintptr_t(s.apiPtr), (**C.char)(unsafe.Pointer(&cinlist[0])), C.int(len(cinlist))))
+	return (int)(C._wrap_CThostFtdcMdApi_UnSubscribeMarketData(C.uintptr_t(s.apiPtr), unsafe.SliceData(cinlist), C.int(len(cinlist))))
 }
 
 // 订阅询价。
@@ -212,7 +216,7 @@ func (s *MdApi) UnSubscribeMarketData(instrumentIDs ...string) int {
 // /@param nCount 要订阅/退订行情的合约个数
 // /@remark
 func (s *MdApi) SubscribeForQuoteRsp(instrumentIDs ...string) int {
-	cinlist := []*C.char{}
+	var cinlist []*C.char
 	for _, ins := range instrumentIDs {
 		cinlist = append(cinlist, C.CString(ins))
 	}
@@ -221,7 +225,7 @@ func (s *MdApi) SubscribeForQuoteRsp(instrumentIDs ...string) int {
 			C.free(unsafe.Pointer(cinlist[i]))
 		}
 	}()
-	return (int)(C._wrap_CThostFtdcMdApi_SubscribeForQuoteRsp(C.uintptr_t(s.apiPtr), (**C.char)(unsafe.Pointer(&cinlist[0])), C.int(len(cinlist))))
+	return (int)(C._wrap_CThostFtdcMdApi_SubscribeForQuoteRsp(C.uintptr_t(s.apiPtr), unsafe.SliceData(cinlist), C.int(len(cinlist))))
 }
 
 // 退订询价。
@@ -229,7 +233,7 @@ func (s *MdApi) SubscribeForQuoteRsp(instrumentIDs ...string) int {
 // /@param nCount 要订阅/退订行情的合约个数
 // /@remark
 func (s *MdApi) UnSubscribeForQuoteRsp(instrumentIDs ...string) int {
-	cinlist := []*C.char{}
+	var cinlist []*C.char
 	for _, ins := range instrumentIDs {
 		cinlist = append(cinlist, C.CString(ins))
 	}
@@ -238,7 +242,7 @@ func (s *MdApi) UnSubscribeForQuoteRsp(instrumentIDs ...string) int {
 			C.free(unsafe.Pointer(cinlist[i]))
 		}
 	}()
-	return (int)(C._wrap_CThostFtdcMdApi_UnSubscribeForQuoteRsp(C.uintptr_t(s.apiPtr), (**C.char)(unsafe.Pointer(&cinlist[0])), C.int(len(cinlist))))
+	return (int)(C._wrap_CThostFtdcMdApi_UnSubscribeForQuoteRsp(C.uintptr_t(s.apiPtr), unsafe.SliceData(cinlist), C.int(len(cinlist))))
 }
 
 // 用户登录请求

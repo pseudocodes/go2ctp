@@ -10,16 +10,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <iostream>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <string>
 #include <sys/types.h>
 
 #include "traderapi_wrap.h"
+#ifdef _WIN32
+#include "../internal/ctpabi/symbols.h"
+#endif
 
 typedef long long intgo;
 
@@ -30,6 +31,8 @@ extern "C" {
 QCTPTraderSpi* _wrap_CThostFtdcTraderApi_CreateFtdcTraderApi()
 {
     CThostFtdcTraderApi* pUserApi = CThostFtdcTraderApi::CreateFtdcTraderApi("./data/");
+    if (!pUserApi)
+        return nullptr;
     QCTPTraderSpi* pUserSpi = new QCTPTraderSpi(pUserApi);
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
@@ -38,7 +41,13 @@ QCTPTraderSpi* _wrap_CThostFtdcTraderApi_CreateFtdcTraderApi()
 QCTPTraderSpi* _wrap_CThostFtdcTraderApi_CreateFtdcTraderApi2(uintptr_t gUserApi, const char* pszFlowPath, bool bIsProductionMode)
 {
     // printf("go_user_api %lu\n", gUserApi);
+#ifdef _WIN32
+    if (!ctpVersionMatches(CThostFtdcTraderApi::GetApiVersion()))
+        return nullptr;
+#endif
     CThostFtdcTraderApi* pUserApi = CThostFtdcTraderApi::CreateFtdcTraderApi(pszFlowPath, bIsProductionMode);
+    if (!pUserApi)
+        return nullptr;
     QCTPTraderSpi* pUserSpi = new QCTPTraderSpi(pUserApi, gUserApi);
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
@@ -65,7 +74,8 @@ const char* _wrap_CThostFtdcTraderApi_GetApiVersion(QCTPTraderSpi* ptr)
 
 void _wrap_CThostFtdcTraderApi_Release(QCTPTraderSpi* ptr)
 {
-    return ptr->Release();
+    ptr->Release();
+    delete ptr;
 }
 
 void _wrap_CThostFtdcTraderApi_Init(QCTPTraderSpi* ptr)

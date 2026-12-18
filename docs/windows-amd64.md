@@ -2,7 +2,34 @@
 
 > **评审稿 · 2026-12-18**　基线 `1c4a8b3`　官方 SDK `v6.7.13_20260225_winApi`
 >
-> Windows 原型已在仓库外完成验证。本稿记录设计和证据，仓库尚未合入实现、Windows SDK 或原型测试。文中的文件树、构建配置和命令描述拟议实现。
+> 以下“当前分支”记录集成后的构建方式。第 1 至 11 节保留原型设计及其验证记录，涉及原型目录和链接参数时以当前分支为准。
+
+## 当前分支
+
+官方 Windows x64 SDK 位于 `ctp/lib/v6.7.13_20260225_winApi`。直接编译应用不需要运行生成器。重新生成 `ctp_purego` 时，`go generate ./ctp_purego` 从 `ctp/lib` 一次读取三个平台的 SDK。
+
+在仓库根目录打开 PowerShell，设置 `$env:CGO_ENABLED = "1"`。以下两套工具链均在 Go 1.27.5、Windows amd64 下完成了验证。
+
+| 工具链 | 终端环境 | CC 和 CXX |
+| --- | --- | --- |
+| MinGW-w64 GCC 16.2 | 将完整的 MSYS2 UCRT64 `bin` 目录放在 PATH 前面 | `$env:CC = "gcc"` 和 `$env:CXX = "g++"` |
+| LLVM Clang 23.1 | 使用 x64 Visual Studio 开发者环境和 LLVM，确认 `clang -dumpmachine` 为 `x86_64-pc-windows-msvc` | `$env:CC = "clang"` 和 `$env:CXX = "clang++"` |
+
+```powershell
+go build ./ctp ./ctp_dyn
+go test -count=1 ./ctp_dyn
+
+# 链接期绑定在进程启动时就需要两份 DLL。
+$sdk = (Resolve-Path ./ctp/lib/v6.7.13_20260225_winApi).Path
+$env:PATH = "$sdk;$env:PATH"
+go test -count=1 -tags ctp_integration ./ctp
+```
+
+`ctp` 使用 SDK 的导入库。部署时将两份官方 DLL 放在 EXE 旁，或将可信的 SDK 目录加入进程 PATH。只导入 `ctp_dyn` 的程序可用 `MdDynamicLibPath` 和 `TraderDynamicLibPath` 分别指定 DLL，支持相对路径、空格和中文目录。两个 `sample/simple_*` 示例同时引用两个包，需要满足 `ctp` 的启动条件。
+
+Windows 默认传入 `-static`，让 MinGW 构建的程序无需另行部署 GCC、C++ 和 winpthread 运行库。该标志会影响整个程序中其他 cgo 库的链接选择。如果应用需要共享运行库，可用 `-tags ctp_shared_runtime` 取消该标志并自行部署相应依赖。官方 CTP DLL 始终由运行时加载。
+
+实例由所有者 goroutine 在其他 API 调用结束后释放，可顺序重复调用 `Release`。Windows 动态包装对象在注销 SPI、释放 API 后归还本实例的 DLL 引用。Unix 仍沿用原有的动态库驻留策略。
 
 ## 1. 建议与评审重点
 
@@ -105,7 +132,7 @@ ctp_dyn/
 
 ### 4.1 四个导出符号
 
-以下值取自本次官方 DLL 的 PE 导出表，与 [ctp_purego/native_windows.go](../ctp_purego/native_windows.go) 一致。两个 cgo 包共享同一头文件，避免各自维护字符串。
+以下值取自本次官方 DLL 的 PE 导出表，与 [ctp_purego/symbols_windows.go](../ctp_purego/symbols_windows.go) 一致。两个 cgo 包共享同一头文件，避免各自维护字符串。
 
 ```cpp
 #pragma once

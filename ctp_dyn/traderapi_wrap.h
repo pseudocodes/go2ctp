@@ -17,9 +17,10 @@ class TTSCTPTraderSpi : public CThostFtdcTraderSpi {
 public:
     TTSCTPTraderSpi(CThostFtdcTraderApi* pUserApi);
     TTSCTPTraderSpi(CThostFtdcTraderApi* pUserApi, uintptr_t gUserApi);
-    TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool isProductionMode);
+    TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool isProductionMode, char* error);
     TTSCTPTraderSpi();
     virtual ~TTSCTPTraderSpi();
+    bool IsValid() const { return pUserApi != nullptr; }
 
     /// 当客户端与交易后台建立起通信连接时（还未登录前），该方法被调用。
     void OnFrontConnected();
@@ -1022,9 +1023,12 @@ public:
     int ReqQryHedgeCfm(CThostFtdcQryHedgeCfmField* pQryHedgeCfm, int nRequestID);
 
 private:
-    CThostFtdcTraderApi* pUserApi;
+    CThostFtdcTraderApi* pUserApi = nullptr;
     uintptr_t gUserApi;
-    void* dllHandle;
+    void* dllHandle = nullptr;
+#ifdef _WIN32
+    const char* apiVersion = nullptr;
+#endif
 };
 
 #endif // end _TRADERAPI_WRAP_H_

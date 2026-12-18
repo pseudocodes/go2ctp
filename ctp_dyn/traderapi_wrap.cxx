@@ -10,7 +10,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -18,8 +20,6 @@
 #include <string.h>
 #include <sys/types.h>
 
-#include <iostream>
-#include <string>
 
 #include "ThostFtdcMdApi.h"
 #include "ThostFtdcTraderApi.h"
@@ -30,8 +30,10 @@
 
 typedef long long intgo;
 
+#ifndef _WIN32
 const char* TraderApiCreateSymbol = "_ZN19CThostFtdcTraderApi19CreateFtdcTraderApiEPKcb";
 const char* TraderApiVersionSymbol = "_ZN19CThostFtdcTraderApi13GetApiVersionEv";
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,10 +59,16 @@ TTSCTPTraderSpi* _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi2(uintptr_t gU
     return nullptr;
 }
 
-TTSCTPTraderSpi* _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(uintptr_t gUserApi, const char* dllpath, const char* pszFlowPath, bool bIsProductionMode)
+TTSCTPTraderSpi* _wrap_tts_CThostFtdcTraderApi_CreateFtdcTraderApi3(uintptr_t gUserApi, const char* dllpath, const char* pszFlowPath, bool bIsProductionMode, char* error)
 {
     // printf("go_user_api %lu\n", gUserApi);
-    TTSCTPTraderSpi* pUserSpi = new TTSCTPTraderSpi(gUserApi, dllpath, pszFlowPath, bIsProductionMode);
+    TTSCTPTraderSpi* pUserSpi = new TTSCTPTraderSpi(gUserApi, dllpath, pszFlowPath, bIsProductionMode, error);
+    if (!pUserSpi->IsValid()) {
+        delete pUserSpi;
+        if (!error[0])
+            snprintf(error, 256, "SDK factory returned null");
+        return nullptr;
+    }
     pUserSpi->RegisterSpi(pUserSpi);
     return pUserSpi;
 }
@@ -90,8 +98,13 @@ const char* _wrap_tts_CThostFtdcTraderApi_GetApiVersion(TTSCTPTraderSpi* pTrader
 ///@remark 不再使用本接口对象时,调用该函数删除接口对象
 void _wrap_tts_CThostFtdcTraderApi_Release(TTSCTPTraderSpi* pTraderApi)
 {
-    pTraderApi->RegisterSpi(NULL);
-    return pTraderApi->Release();
+#ifdef _WIN32
+    // The destructor detaches the SPI and releases the API before FreeLibrary.
+    delete pTraderApi;
+#else
+    pTraderApi->RegisterSpi(nullptr);
+    pTraderApi->Release();
+#endif
 }
 
 // 初始化
@@ -2189,7 +2202,8 @@ TTSCTPTraderSpi::TTSCTPTraderSpi(CThostFtdcTraderApi* pUserApi, uintptr_t gUserA
     this->gUserApi = gUserApi;
 }
 
-TTSCTPTraderSpi::TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool bIsProductionMode)
+#ifndef _WIN32
+TTSCTPTraderSpi::TTSCTPTraderSpi(uintptr_t gUserApi, const char* pszDLLPath, const char* pszFlowPath, bool bIsProductionMode, char*)
 {
     typedef CThostFtdcTraderApi* (*TdApiCreator)(const char*, bool);
 
@@ -2218,9 +2232,11 @@ TTSCTPTraderSpi::~TTSCTPTraderSpi()
         dlclose(dllHandle);
     }
 }
+#endif
 
 // 获取API的版本信息
 ///@retrun 获取到的版本号
+#ifndef _WIN32
 const char*
 TTSCTPTraderSpi::GetApiVersion()
 {
@@ -2229,6 +2245,7 @@ TTSCTPTraderSpi::GetApiVersion()
     // return this->pUserApi->GetApiVersion();
     return getVersion();
 }
+#endif
 
 // 删除接口对象本身
 ///@remark 不再使用本接口对象时,调用该函数删除接口对象
